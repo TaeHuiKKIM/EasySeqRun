@@ -1,0 +1,6 @@
+hello linux
+apple pie
+리눅스 명령어 연습
+grep finds lines
+banana bread
+마지막 줄

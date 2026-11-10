@@ -1,0 +1,18 @@
+PASS  ls: ls -a
+PASS  cat: cat fruits.txt
+PASS  wc: wc -l fruits.txt
+PASS  grep: grep an fruits.txt
+PASS  sort: sort fruits.txt
+PASS  head: head -n 2 fruits.txt
+PASS  cp: cp -v fruits.txt backup.txt
+PASS  mv: mv -v memo.txt memo_old.txt
+PASS  mkdir: mkdir -v newdir
+PASS  seq: seq 3
+SKIP  pwd (고정 예시 없음)
+PASS  echo: echo 안녕 리눅스
+PASS  tail: tail -n 2 fruits.txt
+PASS  uniq: uniq dup.txt
+PASS  cut: cut -d , -f 1 scores.txt
+PASS  touch: touch new.txt
+
+고정 예시 검증: PASS 15, FAIL 0

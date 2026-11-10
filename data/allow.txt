@@ -1,0 +1,30 @@
+# EasySeqRun 실행 허용 목록 (기본)
+#
+# 설명 데이터(commands.txt)와는 별도의 정책이다.
+#   - 설명이 있어도 이 목록에 없으면 실행하지 않는다.
+#   - 이 목록에 있어도 설명 데이터가 없으면 "설명 불가"로 표시된다.
+#
+# 형식: 명령이름  종류  [확인 창에 보여 줄 설명]
+#   safe    : 바로 실행 (파일을 바꾸지 않는 명령)
+#   confirm : 파일을 만들거나 바꿀 수 있어 실행 전에 확인을 받는다
+#
+# 주의: 이 목록과 확인 창은 보안 샌드박스가 아니다.
+# rm, 셸, find, xargs 처럼 위험하거나 다른 프로그램을 실행할 수 있는
+# 명령은 policy.c 에서 따로 막아 두었으므로 여기에 적어도 무시된다.
+
+ls      safe
+cat     safe
+wc      safe
+grep    safe
+sort    safe
+head    safe
+seq     safe
+pwd     safe
+echo    safe
+tail    safe
+uniq    safe
+cut     safe
+cp      confirm  대상 이름의 파일이 이미 있으면 확인 없이 덮어씁니다.
+mv      confirm  원본 이름이 사라지고, 대상 이름의 파일이 이미 있으면 덮어씁니다.
+mkdir   confirm  새 디렉터리를 만듭니다.
+touch   confirm  파일이 없으면 빈 파일을 만들고, 있으면 수정 시각을 지금으로 바꿉니다.

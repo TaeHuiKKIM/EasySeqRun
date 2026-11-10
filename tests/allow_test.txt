@@ -1,0 +1,27 @@
+# 테스트 전용 허용 목록 (tests/run_tests.sh 가 -a 옵션으로 사용)
+# 기본 목록(data/allow.txt)과 같고, 테스트에 필요한 명령만 더했다.
+#   yes, esr_exit127, esr_bigboth : 실행 엔진 테스트
+#   esr_no_such_cmd               : 존재하지 않는 프로그램 (exec 실패 테스트)
+#   rm, vim                       : 코드에서 막은 명령이 무시되는지 확인
+ls      safe
+cat     safe
+wc      safe
+grep    safe
+sort    safe
+head    safe
+seq     safe
+pwd     safe
+echo    safe
+tail    safe
+uniq    safe
+cut     safe
+cp      confirm  대상 이름의 파일이 이미 있으면 확인 없이 덮어씁니다.
+mv      confirm  원본 이름이 사라지고, 대상 이름의 파일이 이미 있으면 덮어씁니다.
+mkdir   confirm  새 디렉터리를 만듭니다.
+touch   confirm  파일이 없으면 빈 파일을 만들고, 있으면 수정 시각을 지금으로 바꿉니다.
+yes             safe
+esr_exit127     safe
+esr_bigboth     safe
+esr_no_such_cmd safe
+rm      safe
+vim     safe

@@ -1,0 +1,891 @@
+/*
+ * view.c - 화면 내용 만들기
+ *
+ * 표시 원칙
+ *   [고정 예시] 데이터 파일에 미리 적어 둔 값 (실행한 결과가 아님)
+ *   [실행 결과] ESR이 방금 실제로 실행해 받은 값
+ *   [실행 기록] ESR(부모)이 실행 중 직접 받은 PID, fd 번호, 종료 상태
+ *   [일반 원리] 일반적인 동작 설명 (이번 실행에서 관찰한 값이 아님)
+ *
+ * 화면 정렬이 깨지지 않도록 폭이 애매한 기호(화살표, 가운뎃점, 상자 문자)는
+ * 쓰지 않고 ASCII 기호(->, |, +, -)만 쓴다.
+ */
+#include "view.h"
+#include "util.h"
+
+#include <errno.h>
+#include <signal.h>
+#include <stdio.h>
+#include <string.h>
+
+/* 표의 칸 폭 (터미널 칸 수) */
+static const int PART_COLS[] = { 16, 16 };     /* 부분 | 종류 | 뜻 */
+static const int OPT_COLS[]  = { 10 };         /* 옵션 | 뜻 */
+static const int KV_COLS[]   = { 20 };         /* 항목 | 값 */
+
+static const char *status_word(ExplainStatus st)
+{
+    switch (st) {
+    case EX_OK:          return "";
+    case EX_UNKNOWN:     return "[등록 안 됨] ";
+    case EX_UNSUPPORTED: return "[지원 안 함] ";
+    }
+    return "";
+}
+
+static int status_style(ExplainStatus st)
+{
+    return st == EX_OK ? ST_NORMAL : (st == EX_UNKNOWN ? ST_WARN : ST_BAD);
+}
+
+static void kv(Doc *d, int style, int indent, const char *key, const char *value)
+{
+    const char *cells[2] = { key, value };
+    doc_add_row(d, style, indent, KV_COLS, cells, 2);
+}
+
+/* ================= 찾기 화면 ================= */
+
+static void list_registered_keywords(Doc *d, const CommandDB *db)
+{
+    char line[1024];
+    size_t used = 0;
+    line[0] = '\0';
+    doc_add(d, ST_LABEL, "등록된 키워드");
+    for (int i = 0; i < db->nkws; i++) {
+        const char *w = db->kws[i].word;
+        if (used + strlen(w) + 3 >= sizeof line)
+            break;
+        used += snprintf(line + used, sizeof line - used, "%s%s", i ? ", " : "", w);
+    }
+    doc_add_ind(d, ST_NORMAL, 2, "%s", line);
+
+    used = 0;
+    line[0] = '\0';
+    for (int i = 0; i < db->ncmds; i++)
+        used += snprintf(line + used, sizeof line - used, "%s%s", i ? ", " : "",
+                         db->cmds[i].name);
+    doc_add(d, ST_LABEL, "등록된 명령어 (이름으로도 찾을 수 있음)");
+    doc_add_ind(d, ST_NORMAL, 2, "%s", line);
+}
+
+void view_search_home(Doc *d, const CommandDB *db)
+{
+    doc_clear(d);
+    doc_add(d, ST_TITLE, "한글 키워드로 명령어 찾기");
+    doc_add(d, ST_NORMAL, "하고 싶은 일을 입력하고 Enter를 누르세요. 예: 복사, 줄 수, 정렬");
+    doc_add(d, ST_DIM, "검색은 아래에 등록된 키워드와 (공백을 무시하고) 정확히 같은지만 비교합니다.");
+    doc_add(d, ST_DIM, "문장의 뜻을 이해하거나 비슷한 말을 추측하지는 않습니다.");
+    doc_blank(d);
+    list_registered_keywords(d, db);
+}
+
+static void add_preview(Doc *d, const CommandDB *db, const SearchItem *it)
+{
+    const CommandInfo *c = &db->cmds[it->cmd_index];
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "미리 보기: %s", c->name);
+    kv(d, ST_NORMAL, 2, "기능", c->summary);
+    kv(d, ST_NORMAL, 2, "사용법", c->usage);
+    kv(d, ST_CODE, 2, "가져올 명령", it->cmdline);
+}
+
+int view_search(Doc *d, const CommandDB *db, const SearchOutput *so, const char *query,
+                SearchItem *items, int selected)
+{
+    doc_clear(d);
+    int n = 0;
+    if (!so->keyword && !so->command) {
+        doc_add(d, ST_WARN, "\"%s\" 에 대한 검색 결과가 없습니다.", query);
+        doc_add(d, ST_NORMAL, "아래의 등록된 키워드나 명령어 이름을 입력해 보세요.");
+        doc_blank(d);
+        list_registered_keywords(d, db);
+        return 0;
+    }
+
+    static const int RES_COLS[] = { 35, 18 };
+    const char *head[3] = { "명령", "관계", "한 줄 설명" };
+    doc_add(d, ST_TITLE, "검색 결과: %s", query);
+    doc_add_row(d, ST_LABEL, 2, RES_COLS, head, 3);
+
+    if (so->keyword) {
+        const KeywordEntry *k = so->keyword;
+        for (int i = 0; i < k->nresults && n < MAX_SEARCH_ITEMS; i++) {
+            const KeywordResult *r = &k->results[i];
+            const char *cells[3] = { r->cmdline, relation_label(r->rel), r->short_desc };
+            doc_add_row(d, r->rel == REL_CONFUSABLE ? ST_WARN : ST_NORMAL, 2,
+                        RES_COLS, cells, 3);
+            doc_mark_last_selectable(d, n);
+            items[n].cmd_index = r->cmd_index;
+            items[n].cmdline = r->cmdline;
+            n++;
+        }
+    }
+    if (so->command && n < MAX_SEARCH_ITEMS) {
+        const CommandInfo *c = so->command;
+        const char *cells[3] = { c->name, "명령어 이름", c->summary };
+        doc_add_row(d, ST_NORMAL, 2, RES_COLS, cells, 3);
+        doc_mark_last_selectable(d, n);
+        items[n].cmd_index = (int)(c - db->cmds);
+        items[n].cmdline = c->name;
+        n++;
+    }
+    doc_add(d, ST_DIM, "%d개를 찾았습니다.", n);
+    if (so->keyword && so->keyword->note)
+        doc_add(d, ST_WARN, "참고: %s", so->keyword->note);
+    if (so->keyword) {
+        for (int i = 0; i < so->keyword->nresults; i++)
+            if (so->keyword->results[i].rel == REL_CONFUSABLE) {
+                doc_add(d, ST_DIM, "\"함께 알아볼 명령\"은 헷갈리기 쉬워 함께 보여 주는 명령입니다.");
+                break;
+            }
+    }
+    if (selected >= 0 && selected < n)
+        add_preview(d, db, &items[selected]);
+    return n;
+}
+
+/* ================= 설명 화면 ================= */
+
+void view_command(Doc *d, const CommandDB *db, int cmd_index, const AllowList *al)
+{
+    doc_clear(d);
+    const CommandInfo *c = &db->cmds[cmd_index];
+    doc_add(d, ST_TITLE, "명령어 %s  (%d/%d)", c->name, cmd_index + 1, db->ncmds);
+    kv(d, ST_NORMAL, 2, "기능", c->summary);
+    kv(d, ST_CODE, 2, "사용법", c->usage);
+    for (int i = 0; i < c->ndetails; i++)
+        doc_add_bullet(d, ST_NORMAL, 2, "%s", c->details[i]);
+
+    /* 설명 가능 여부와 실행 허용 여부는 별개의 정책이다 */
+    const AllowEntry *e;
+    const char *why;
+    PolicyVerdict pv = policy_check(al, c->name, &e, &why);
+    if (pv == POL_ALLOWED)
+        kv(d, e->kind == RUN_CONFIRM ? ST_WARN : ST_OK, 2, "실행 허용",
+           e->kind == RUN_CONFIRM ? "예 (파일을 바꿀 수 있어 실행 전에 확인을 받음)" : "예");
+    else
+        kv(d, ST_BAD, 2, "실행 허용", why);
+
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "대표 옵션 (등록된 옵션만 설명합니다)");
+    for (int i = 0; i < c->nopts; i++) {
+        char name[96];
+        const OptionInfo *o = &c->opts[i];
+        if (o->value_name)
+            snprintf(name, sizeof name, "%s %s", o->name, o->value_name);
+        else
+            snprintf(name, sizeof name, "%s", o->name);
+        const char *cells[2] = { name, o->meaning };
+        doc_add_row(d, ST_NORMAL, 2, OPT_COLS, cells, 2);
+    }
+    if (c->numeric_opt) {
+        const char *cells[2] = { "-숫자", c->numeric_opt };
+        doc_add_row(d, ST_NORMAL, 2, OPT_COLS, cells, 2);
+    }
+    if (c->nopts == 0 && !c->numeric_opt)
+        doc_add_ind(d, ST_DIM, 2, "(등록된 옵션 없음)");
+    doc_add_ind(d, ST_DIM, 2, "여기 없는 옵션은 man %s 로 확인하세요.", c->name);
+
+    if (c->nexits > 0) {
+        doc_blank(d);
+        doc_add(d, ST_LABEL, "종료 코드의 뜻");
+        doc_add_ind(d, ST_NORMAL, 2, "0  성공");
+        for (int i = 0; i < c->nexits; i++)
+            doc_add_ind(d, ST_NORMAL, 2, "%-2d %s", c->exits[i].code, c->exits[i].meaning);
+    }
+
+    doc_blank(d);
+    if (!c->has_example) {
+        doc_add(d, ST_DIM, "(고정 예시 없음)");
+        return;
+    }
+    const ExampleInfo *x = &c->ex;
+    doc_add(d, ST_STATIC, "[고정 예시] 데이터 파일에 미리 적어 둔 내용입니다. 이번에 실행한 결과가 아닙니다.");
+    kv(d, ST_CODE, 2, "명령", x->cmd);
+    if (x->file) {
+        doc_add_ind(d, ST_LABEL, 2, "%s 내용 (각 줄 끝에 줄바꿈 있음)", x->file);
+        for (int i = 0; i < x->nin; i++)
+            doc_add_ind(d, ST_CODE, 6, "%s", x->in[i]);
+    }
+    doc_add_ind(d, ST_LABEL, 2, "예상 출력");
+    if (x->no_output)
+        doc_add_ind(d, ST_DIM, 6, "(출력 없음)");
+    for (int i = 0; i < x->nout; i++)
+        doc_add_ind(d, ST_CODE, 6, "%s", x->out[i]);
+    for (int i = 0; i < x->nnotes; i++)
+        doc_add_ind(d, ST_DIM, 2, "참고: %s", x->notes[i]);
+    doc_add_ind(d, ST_DIM, 2, "이 예시는 tests/verify_examples.sh 로 실제 실행 결과와 비교할 수 있습니다.");
+    doc_add_ind(d, ST_DIM, 2, "내 파일의 실제 결과는 [3 구성/실행] 화면에서 확인하세요. (r: 예시 명령 가져가기)");
+}
+
+/* ================= 구성/실행 화면 ================= */
+
+static void add_verdicts(Doc *d, const Analysis *a)
+{
+    doc_add(d, ST_LABEL, "판정 (설명 지원과 실행 허용은 따로 정합니다)");
+    if (a->fatal) {
+        kv(d, ST_BAD, 2, "설명 판정", "분석하지 않았습니다.");
+    } else if (a->n_unknown == 0 && a->n_unsupported == 0) {
+        kv(d, ST_OK, 2, "설명 판정", "모든 부분을 설명했습니다.");
+    } else {
+        char buf[200];
+        snprintf(buf, sizeof buf, "일부만 설명했습니다. (등록 안 됨 %d개, 지원 안 함 %d개)",
+                 a->n_unknown, a->n_unsupported);
+        kv(d, ST_WARN, 2, "설명 판정", buf);
+    }
+    if (a->can_run) {
+        char buf[200];
+        snprintf(buf, sizeof buf, "실행할 수 있습니다. (명령 %d개, 파이프 %d개%s)",
+                 a->nsegs, a->npipes, a->needs_confirm ? ", 실행 전 확인 필요" : ", 파일 변경 없음");
+        kv(d, a->needs_confirm ? ST_WARN : ST_OK, 2, "실행 판정", buf);
+    } else {
+        kv(d, ST_BAD, 2, "실행 판정", "이 명령은 실행할 수 없습니다.");
+        for (int i = 0; i < a->nreasons; i++)
+            doc_add_bullet(d, ST_BAD, 4, "%s", a->reasons[i]);
+        doc_add_ind(d, ST_DIM, 4, "지원 범위를 벗어난 부분이 있어 실행하지 않았습니다.");
+    }
+    for (int i = 0; i < a->nnotes; i++)
+        doc_add_ind(d, ST_DIM, 2, "참고: %s", a->notes[i]);
+}
+
+void view_analysis(Doc *d, const Analysis *a)
+{
+    doc_clear(d);
+    if (a->fatal) {
+        doc_add(d, ST_TITLE, "명령 분석");
+        doc_add(d, ST_BAD, "%s", a->fatal_msg);
+        doc_blank(d);
+        add_verdicts(d, a);
+        return;
+    }
+    doc_add(d, ST_TITLE, "명령: %s", a->input);
+    add_verdicts(d, a);
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "구성 설명");
+    const char *head[3] = { "부분", "종류", "뜻" };
+    doc_add_row(d, ST_LABEL, 2, PART_COLS, head, 3);
+    for (int i = 0; i < a->nparts; i++) {
+        const ExplainPart *p = &a->parts[i];
+        char meaning[sizeof p->meaning + 32];
+        snprintf(meaning, sizeof meaning, "%s%s", status_word(p->status), p->meaning);
+        const char *cells[3] = { p->text, p->kind_label, meaning };
+        doc_add_row(d, status_style(p->status), 2, PART_COLS, cells, 3);
+    }
+    if (a->parts_truncated)
+        doc_add_ind(d, ST_DIM, 2, "(부분이 너무 많아 일부 설명을 생략했습니다)");
+}
+
+void view_confirm(Doc *d, const Analysis *a)
+{
+    doc_clear(d);
+    doc_add(d, ST_WARN, "이 명령 줄은 파일을 만들거나 바꿀 수 있습니다. 실행할까요?");
+    doc_blank(d);
+    for (int c = 0; c < a->nconfirm; c++) {
+        const Segment *S = &a->segs[a->confirm_seg[c]];
+        kv(d, ST_CODE, 2, "명령", S->display);
+        if (a->confirm_note[c][0])
+            kv(d, ST_WARN, 2, "변경 가능성", a->confirm_note[c]);
+        doc_add_ind(d, ST_LABEL, 2, "인자의 현재 상태 (지금 확인한 값)");
+        int seg = a->confirm_seg[c];
+        for (int w = 1; w < S->nwords && w < MAX_WORDS_PER_CMD; w++) {
+            const char *word = a->plan.words[seg][w];
+            if (word[0] == '-')
+                continue; /* 옵션 */
+            char state[160];
+            describe_path_state(word, state, sizeof state);
+            const char *cells[2] = { word, state };
+            doc_add_row(d, ST_NORMAL, 4, KV_COLS, cells, 2);
+        }
+    }
+    if (a->redir_confirm) {
+        char op[MAX_WORD_BYTES + 8], state[160];
+        const char *t = a->out_target;
+        snprintf(op, sizeof op, "%s %s", a->out_append ? ">>" : ">", t);
+        if (a->nconfirm > 0)
+            doc_blank(d);
+        kv(d, ST_CODE, 2, "출력 리다이렉션", op);
+        describe_path_state(t, state, sizeof state);
+        kv(d, ST_NORMAL, 2, "현재 상태", state);
+        int exists = (strncmp(state, "있음", strlen("있음")) == 0);
+        const char *what;
+        if (strcmp(t, "/dev/null") == 0)
+            what = "출력을 버립니다. (/dev/null 은 쓴 내용을 모두 버리는 특수 파일)";
+        else if (!exists)
+            what = "새 파일을 만들고 마지막 명령의 출력을 씁니다.";
+        else if (a->out_append)
+            what = "기존 내용은 그대로 두고, 끝에 출력을 덧붙입니다.";
+        else
+            what = "기존 내용을 모두 지우고 새 출력으로 덮어씁니다. 지운 내용은 되돌릴 수 없습니다.";
+        kv(d, (exists && !a->out_append && strcmp(t, "/dev/null") != 0) ? ST_BAD : ST_WARN,
+           2, "실행하면", what);
+    }
+    doc_blank(d);
+    doc_add(d, ST_DIM, "이 확인 창은 보안 장치가 아닙니다. 실행하면 되돌릴 수 없는 변경일 수 있습니다.");
+    doc_add(d, ST_DIM, "연습용 디렉터리(make lab 으로 만든 lab/)에서 실행하는 것을 권장합니다.");
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "[y] 실행    [n 또는 Esc] 취소");
+}
+
+/* ---- 실행 결과 ---- */
+
+static const CommandInfo *seg_info(const CommandDB *db, const Analysis *a, int i)
+{
+    return cmddb_find_command(db, a->segs[i].name);
+}
+
+static void describe_status(const ProcRecord *p, const CommandInfo *ci, int idx,
+                            const RunResult *r, char *buf, size_t size)
+{
+    if (p->pid <= 0) {
+        snprintf(buf, size, "실행하지 않음 (자식을 만들기 전에 중단)");
+        return;
+    }
+    if (!p->reaped) {
+        snprintf(buf, size, "회수하지 못함 (waitpid 오류)");
+        return;
+    }
+    if (p->exec_check == EXEC_FAILED) {
+        snprintf(buf, size, "실행 실패: 자식이 %s 단계의 실패를 보고함 (%s). 명령은 실행되지 "
+                 "않았고, 종료 코드 %d은 ESR의 자식이 실패 후 직접 정한 값입니다.",
+                 fail_stage_name(p->fail_stage), strerror(p->fail_errno), p->exit_code);
+        return;
+    }
+    size_t used = 0;
+    if (p->signaled) {
+        if (p->killed_by_esr && r->timed_out)
+            used = snprintf(buf, size, "ESR이 시간 제한(%d초)을 넘어 SIGKILL로 강제 종료",
+                            r->timeout_sec);
+        else if (p->killed_by_esr)
+            used = snprintf(buf, size, "ESR이 정리를 위해 SIGKILL로 강제 종료");
+        else
+            used = snprintf(buf, size, "시그널 %d(%s)로 종료", p->signo,
+                            signal_name_ko(p->signo));
+        if (p->signo == SIGPIPE && !p->killed_by_esr && idx == 0 && r->ncmds == 2)
+            snprintf(buf + used, size - used,
+                     ". 뒤 명령이 먼저 끝나 파이프에 더 쓸 수 없어 받은 시그널로, "
+                     "파이프에서는 정상적으로 생길 수 있습니다.");
+    } else if (p->exited) {
+        if (p->exit_code == 0) {
+            used = snprintf(buf, size, "종료 코드 0 (성공)");
+        } else {
+            const char *m = cmddb_exit_meaning(ci, p->exit_code);
+            if (m)
+                used = snprintf(buf, size, "종료 코드 %d (%s)", p->exit_code, m);
+            else
+                used = snprintf(buf, size, "종료 코드 %d (0이 아님: 보통 실패를 뜻함)", p->exit_code);
+            if (p->exit_code == 127 && p->exec_check == EXEC_OK && used < size)
+                snprintf(buf + used, size - used,
+                         " - exec는 성공했고 명령 자체가 127로 끝났습니다.");
+        }
+    } else {
+        snprintf(buf, size, "알 수 없는 종료 상태");
+    }
+    if (p->exec_check == EXEC_UNCONFIRMED) {
+        used = strlen(buf);
+        if (used < size)
+            snprintf(buf + used, size - used, " (exec 성공 여부는 확인하지 못함)");
+    }
+}
+
+/* 표준 오류 내용에서 팀이 준비한 대표 오류에 쉬운 안내를 붙인다. */
+static const struct { const char *pattern; const char *hint; } HINTS[] = {
+    { "Permission denied",  "권한이 없어 읽거나 쓸 수 없습니다. ls -l 로 권한을 확인하세요." },
+    { "Is a directory",     "디렉터리는 파일처럼 읽을 수 없습니다." },
+    { "omitting directory", "디렉터리를 복사하려면 -r 옵션이 필요합니다." },
+    { "File exists",        "같은 이름이 이미 있습니다. (mkdir -p 를 쓰면 오류가 아님)" },
+    { "missing",            "필요한 인자가 빠졌습니다. [2 설명] 화면에서 사용법을 확인하세요." },
+    { "Not a directory",    "디렉터리가 아닌 것을 디렉터리처럼 사용했습니다." },
+    { "invalid",            "값이나 옵션이 올바르지 않습니다. 사용법을 확인하세요." },
+    { "are the same file",  "원본과 대상이 같은 파일입니다." },
+};
+
+/* "cat: nofile.txt: No such file or directory" 에서 nofile.txt 를 뽑는다. */
+static int extract_missing_name(const char *line, char *name, size_t size)
+{
+    const char *pos = strstr(line, ": No such file or directory");
+    if (!pos)
+        return 0;
+    size_t prefix_len = (size_t)(pos - line);
+    char prefix[512];
+    if (prefix_len >= sizeof prefix)
+        return 0;
+    memcpy(prefix, line, prefix_len);
+    prefix[prefix_len] = '\0';
+    char *q1 = strchr(prefix, '\'');
+    char *q2 = q1 ? strrchr(prefix, '\'') : NULL;
+    if (q1 && q2 && q2 > q1) {          /* ls: cannot access 'x' */
+        *q2 = '\0';
+        copy_str(name, size, q1 + 1);
+        return 1;
+    }
+    char *colon = strstr(prefix, ": "); /* cat: x */
+    if (!colon)
+        return 0;
+    copy_str(name, size, colon + 2);
+    return name[0] != '\0';
+}
+
+static void add_hints_for_stderr(Doc *d, const Capture *err, const char *cwd, int *count)
+{
+    if (err->len == 0)
+        return;
+    /* 줄 단위로 보며 대표 오류를 찾는다. */
+    const char *s = err->data;
+    int used_hint[sizeof HINTS / sizeof HINTS[0]] = { 0 };
+    while (*s) {
+        const char *nl = strchr(s, '\n');
+        size_t n = nl ? (size_t)(nl - s) : strlen(s);
+        char line[512];
+        if (n >= sizeof line)
+            n = sizeof line - 1;
+        memcpy(line, s, n);
+        line[n] = '\0';
+        char name[256];
+        if (extract_missing_name(line, name, sizeof name)) {
+            doc_add_bullet(d, ST_NORMAL, 2, "%s 을(를) 찾을 수 없습니다. 이름과 현재 디렉터리(%s)를 확인하세요.",
+                        name, cwd);
+            (*count)++;
+        } else {
+            for (size_t h = 0; h < sizeof HINTS / sizeof HINTS[0]; h++) {
+                if (!used_hint[h] && strstr(line, HINTS[h].pattern)) {
+                    doc_add_bullet(d, ST_NORMAL, 2, "%s", HINTS[h].hint);
+                    used_hint[h] = 1;
+                    (*count)++;
+                    break;
+                }
+            }
+        }
+        if (!nl)
+            break;
+        s = nl + 1;
+    }
+}
+
+static int proc_failed(const ProcRecord *p)
+{
+    return p->exec_check == EXEC_FAILED || p->signaled || (p->exited && p->exit_code != 0);
+}
+
+void view_result(Doc *d, const CommandDB *db, const Analysis *a, const RunResult *r,
+                 const char *cwd)
+{
+    doc_blank(d);
+    doc_set_anchor(d); /* 실행 후 화면을 여기부터 보여 준다 */
+    doc_add(d, ST_REAL, "[실행 결과] ESR이 방금 실제로 실행해서 받은 값입니다. (고정 예시 아님)");
+    char tmp[256];
+    snprintf(tmp, sizeof tmp, "%.2f초", (double)r->elapsed_ms / 1000.0);
+    kv(d, ST_NORMAL, 2, "걸린 시간", tmp);
+    kv(d, ST_NORMAL, 2, "현재 디렉터리", cwd);
+    if (a->plan.in_file[0]) {
+        char in[MAX_WORD_BYTES + 40];
+        snprintf(in, sizeof in, "%s 파일 (< 리다이렉션)", a->plan.in_file);
+        kv(d, ST_NORMAL, 2, "첫 명령의 입력", in);
+    } else {
+        kv(d, ST_DIM, 2, "첫 명령의 입력", "/dev/null (빈 입력. 키보드 입력은 넘기지 않음)");
+    }
+
+    if (r->setup_failed) {
+        doc_add_ind(d, ST_BAD, 2, "실행 준비 중 오류: %s", r->setup_error);
+        doc_add_ind(d, ST_DIM, 2, "열었던 통로는 모두 닫고, 이미 만든 자식은 SIGKILL로 끝낸 뒤 회수했습니다.");
+    }
+
+    /* 표준 출력 */
+    doc_blank(d);
+    const ProcRecord *last = &r->proc[r->ncmds - 1];
+    if (a->plan.out_file[0]) {
+        const char *t = a->plan.out_file;
+        doc_add_ind(d, ST_LABEL, 2, "표준 출력 (마지막 명령 %s 의 출력) -> %s 파일 (%s)",
+                    a->segs[r->ncmds - 1].display, t, a->plan.out_append ? ">> 덧붙이기" : "> 덮어쓰기");
+        if (last->exec_check == EXEC_FAILED && last->fail_stage == STAGE_OPEN_OUTPUT) {
+            doc_add_ind(d, ST_BAD, 6, "출력 파일을 열지 못해 아무것도 쓰지 않았습니다.");
+        } else if (last->exec_check == EXEC_FAILED) {
+            doc_add_ind(d, ST_BAD, 6, "파일은 열었지만 명령이 실행되지 않았습니다.%s",
+                        a->plan.out_append ? "" : " (> 이므로 파일은 이미 비워졌습니다)");
+        } else {
+            if (strcmp(t, "/dev/null") == 0)
+                doc_add_ind(d, ST_NORMAL, 6, "출력은 /dev/null 로 가서 버려졌습니다.");
+            else
+                doc_add_ind(d, ST_NORMAL, 6, "출력은 파일로 갔으므로 화면에는 보이지 않습니다. 내용은 cat %s 로 확인하세요.", t);
+        }
+        char state[160];
+        describe_path_state(t, state, sizeof state);
+        doc_add_ind(d, ST_NORMAL, 6, "실행 후 %s: %s (지금 확인한 값)", t, state);
+    } else {
+        doc_add_ind(d, ST_LABEL, 2, "표준 출력 (마지막 명령 %s 의 출력)", a->segs[r->ncmds - 1].display);
+        if (r->out.total == 0) {
+            doc_add_ind(d, ST_DIM, 6, "(출력 없음)");
+        } else {
+            int stopped = 0;
+            doc_add_block(d, ST_CODE, 6, r->out.data, r->out.len, MAX_DISPLAY_LINES, &stopped);
+            if (stopped || r->out.truncated)
+                doc_add_ind(d, ST_WARN, 4, "[출력 일부만 표시] 전체 %zu바이트, 줄바꿈 %ld개 중 "
+                            "앞부분만 보여 줍니다. (보관 한도 %d KiB, 화면 한도 %d줄)",
+                            r->out.total, r->out.newlines, STDOUT_KEEP_MAX / 1024, MAX_DISPLAY_LINES);
+            else if (r->out.data[r->out.len - 1] != '\n')
+                doc_add_ind(d, ST_DIM, 4, "(마지막 줄 끝에 줄바꿈 없음)");
+        }
+    }
+
+    /* 명령별 표준 오류 */
+    for (int i = 0; i < r->ncmds; i++) {
+        const ProcRecord *p = &r->proc[i];
+        doc_add_ind(d, ST_LABEL, 2, "표준 오류 (%s, 원래 메시지)", a->segs[i].display);
+        if (p->err.total == 0) {
+            doc_add_ind(d, ST_DIM, 6, "(없음)");
+        } else {
+            int stopped = 0;
+            doc_add_block(d, ST_BAD, 6, p->err.data, p->err.len, MAX_DISPLAY_LINES, &stopped);
+            if (stopped || p->err.truncated)
+                doc_add_ind(d, ST_WARN, 4, "[일부만 표시] 전체 %zu바이트", p->err.total);
+        }
+    }
+
+    /* 종료 상태 */
+    doc_blank(d);
+    doc_add_ind(d, ST_LABEL, 2, "종료 상태 (waitpid로 확인)");
+    for (int i = 0; i < r->ncmds; i++) {
+        const ProcRecord *p = &r->proc[i];
+        char st[512];
+        describe_status(p, seg_info(db, a, i), i, r, st, sizeof st);
+        const char *cells[2] = { a->segs[i].display, st };
+        doc_add_row(d, proc_failed(p) ? ST_WARN : ST_OK, 4, KV_COLS, cells, 2);
+    }
+
+    /* 쉬운 안내 */
+    doc_blank(d);
+    doc_add_ind(d, ST_LABEL, 2, "안내");
+    int hints = 0;
+    if (r->timed_out) {
+        doc_add_bullet(d, ST_WARN, 2, "시간 제한 %d초를 넘어 강제로 끝냈습니다. 출력은 그때까지 받은 것입니다.",
+                    r->timeout_sec);
+        hints++;
+    }
+    for (int i = 0; i < r->ncmds; i++) {
+        const ProcRecord *p = &r->proc[i];
+        if (p->exec_check == EXEC_FAILED) {
+            const char *why = strerror(p->fail_errno);
+            if (p->fail_stage == STAGE_EXEC && p->fail_errno == ENOENT) {
+                doc_add_bullet(d, ST_NORMAL, 2, "%s 프로그램을 찾을 수 없습니다. 설치되어 있는지 확인하세요.",
+                               a->segs[i].name);
+            } else if (p->fail_stage == STAGE_OPEN_INPUT) {
+                if (p->fail_errno == ENOENT)
+                    doc_add_bullet(d, ST_NORMAL, 2, "< 의 입력 파일 %s 을(를) 찾을 수 없습니다. 이름과 현재 "
+                                   "디렉터리(%s)를 확인하세요.", a->plan.in_file, cwd);
+                else
+                    doc_add_bullet(d, ST_NORMAL, 2, "< 의 입력 파일 %s 을(를) 열지 못했습니다: %s",
+                                   a->plan.in_file, why);
+            } else if (p->fail_stage == STAGE_OPEN_OUTPUT) {
+                if (p->fail_errno == ENOENT)
+                    doc_add_bullet(d, ST_NORMAL, 2, "출력 파일 %s 을(를) 만들 수 없습니다. 경로 중간의 "
+                                   "디렉터리가 있는지 확인하세요.", a->plan.out_file);
+                else if (p->fail_errno == ELOOP)
+                    doc_add_bullet(d, ST_NORMAL, 2, "출력 파일 %s 이(가) 심볼릭 링크라 열지 않았습니다.",
+                                   a->plan.out_file);
+                else if (p->fail_errno == EACCES || p->fail_errno == EPERM)
+                    doc_add_bullet(d, ST_NORMAL, 2, "출력 파일 %s 에 쓸 권한이 없습니다. ls -l 로 권한을 "
+                                   "확인하세요.", a->plan.out_file);
+                else
+                    doc_add_bullet(d, ST_NORMAL, 2, "출력 파일 %s 을(를) 열지 못했습니다: %s",
+                                   a->plan.out_file, why);
+            } else {
+                doc_add_bullet(d, ST_NORMAL, 2, "%s 단계에서 실패했습니다: %s",
+                               fail_stage_name(p->fail_stage), why);
+            }
+            hints++;
+        }
+        add_hints_for_stderr(d, &p->err, cwd, &hints);
+    }
+    if (r->ncmds == 2 && proc_failed(&r->proc[0]) && !proc_failed(&r->proc[1]) &&
+        !(r->proc[0].signaled && r->proc[0].signo == SIGPIPE)) {
+        doc_add_bullet(d, ST_NORMAL, 2, "뒤 명령(%s)은 앞 명령이 파이프로 보낸 내용만 받습니다. "
+                    "앞 명령이 실패해 받은 입력이 없거나 일부일 수 있습니다.", a->segs[1].name);
+        hints++;
+    }
+    if (hints == 0)
+        doc_add_ind(d, ST_DIM, 2, "(덧붙일 안내 없음)");
+    doc_add_ind(d, ST_DIM, 2, "[4 연결 원리] 화면에서 이번 실행의 PID, fd 번호를 볼 수 있습니다.");
+}
+
+/* ================= 연결 원리 화면 ================= */
+
+static void draw_box(Doc *d, const char *label, const char *side_note)
+{
+    int w = display_width(label);
+    char border[160];
+    int bw = w + 2;
+    if (bw > (int)sizeof border - 3)
+        bw = (int)sizeof border - 3;
+    border[0] = '+';
+    memset(border + 1, '-', (size_t)bw);
+    border[bw + 1] = '+';
+    border[bw + 2] = '\0';
+    doc_add_ind(d, ST_CODE, 4, "%s", border);
+    if (side_note)
+        doc_add_ind(d, ST_CODE, 4, "| %s |  %s", label, side_note);
+    else
+        doc_add_ind(d, ST_CODE, 4, "| %s |", label);
+    doc_add_ind(d, ST_CODE, 4, "%s", border);
+}
+
+static void arrow(Doc *d, const char *label)
+{
+    doc_add_ind(d, ST_CODE, 8, "|  %s", label);
+    doc_add_ind(d, ST_CODE, 8, "v");
+}
+
+static void add_runtime_record(Doc *d, const Analysis *a, const RunResult *r)
+{
+    doc_add(d, ST_REAL, "[실행 기록] ESR(부모 프로세스)이 이번 실행에서 직접 받은 값입니다.");
+    if (r->setup_failed)
+        doc_add_ind(d, ST_BAD, 2, "준비 과정 오류: %s", r->setup_error);
+
+    doc_add_ind(d, ST_LABEL, 2, "부모가 pipe()를 호출한 직후 받은 fd 번호 (읽기 끝 / 쓰기 끝)");
+    char v[128];
+    if (r->fd_out[0] >= 0) {
+        snprintf(v, sizeof v, "%d / %d", r->fd_out[0], r->fd_out[1]);
+        kv(d, ST_NORMAL, 4, "결과 수집 통로", v);
+    }
+    for (int i = 0; i < r->ncmds; i++) {
+        if (r->proc[i].fd_err[0] < 0)
+            continue;
+        char k[MAX_WORD_BYTES + 32];
+        snprintf(k, sizeof k, "%s 오류 통로", a->segs[i].name);
+        snprintf(v, sizeof v, "%d / %d", r->proc[i].fd_err[0], r->proc[i].fd_err[1]);
+        kv(d, ST_NORMAL, 4, k, v);
+    }
+    if (r->fd_link[0] >= 0) {
+        snprintf(v, sizeof v, "%d / %d", r->fd_link[0], r->fd_link[1]);
+        kv(d, ST_NORMAL, 4, "명령 연결 파이프", v);
+    }
+    for (int i = 0; i < r->ncmds; i++) {
+        if (r->proc[i].fd_report[0] < 0)
+            continue;
+        char k[MAX_WORD_BYTES + 32];
+        snprintf(k, sizeof k, "%s exec 보고 통로", a->segs[i].name);
+        snprintf(v, sizeof v, "%d / %d", r->proc[i].fd_report[0], r->proc[i].fd_report[1]);
+        kv(d, ST_NORMAL, 4, k, v);
+    }
+    doc_add_ind(d, ST_DIM, 4, "exec 보고 통로는 명령마다 만들고 바로 닫으므로 같은 번호가 다시 쓰일 수 있습니다.");
+
+    doc_add_ind(d, ST_LABEL, 2, "fork() 반환값으로 받은 자식 PID");
+    for (int i = 0; i < r->ncmds; i++) {
+        char k[MAX_WORD_BYTES + 32];
+        snprintf(k, sizeof k, "자식 %d (%s)", i + 1, a->segs[i].name);
+        if (r->proc[i].pid > 0)
+            snprintf(v, sizeof v, "%d", (int)r->proc[i].pid);
+        else
+            snprintf(v, sizeof v, "만들지 못함");
+        kv(d, ST_NORMAL, 4, k, v);
+    }
+
+    doc_add_ind(d, ST_LABEL, 2, "exec 확인 (부모가 exec 보고 통로에서 읽은 결과)");
+    for (int i = 0; i < r->ncmds; i++) {
+        const ProcRecord *p = &r->proc[i];
+        const char *msg;
+        char buf[256];
+        switch (p->exec_check) {
+        case EXEC_OK:
+            msg = (i == 0 && a->plan.in_file[0]) || (i == r->ncmds - 1 && a->plan.out_file[0])
+                      ? "오류 보고 없이 통로가 닫힘 -> 파일 열기, dup2, execvp가 성공했다고 판단"
+                      : "오류 보고 없이 통로가 닫힘 -> dup2와 execvp가 성공했다고 판단";
+            break;
+        case EXEC_FAILED:
+            snprintf(buf, sizeof buf, "자식이 %s 실패를 보고함 (%s)",
+                     fail_stage_name(p->fail_stage), strerror(p->fail_errno));
+            msg = buf;
+            break;
+        case EXEC_UNCONFIRMED:
+            msg = "확인하지 못함 (성공으로 표시하지 않음)";
+            break;
+        default:
+            msg = "시도하지 않음";
+            break;
+        }
+        kv(d, p->exec_check == EXEC_OK ? ST_NORMAL : ST_WARN, 4, a->segs[i].name, msg);
+    }
+
+    doc_add_ind(d, ST_LABEL, 2, "waitpid()로 받은 종료 상태");
+    for (int i = 0; i < r->ncmds; i++) {
+        const ProcRecord *p = &r->proc[i];
+        if (!p->reaped)
+            snprintf(v, sizeof v, "회수하지 않음");
+        else if (p->exited)
+            snprintf(v, sizeof v, "정상 종료, 종료 코드 %d", p->exit_code);
+        else if (p->signaled)
+            snprintf(v, sizeof v, "시그널 %d(%s)로 종료%s", p->signo, signal_name_ko(p->signo),
+                     p->killed_by_esr ? " (ESR이 보냄)" : "");
+        else
+            snprintf(v, sizeof v, "알 수 없음");
+        kv(d, ST_NORMAL, 4, a->segs[i].name, v);
+    }
+    doc_add_ind(d, ST_DIM, 2, "위 fd 번호는 부모 쪽 번호이며, 부모는 실행이 끝나기 전에 모두 닫았습니다.");
+    if (a->plan.in_file[0] || a->plan.out_file[0])
+        doc_add_ind(d, ST_DIM, 2, "< , > , >> 의 파일은 자식이 fork 후 직접 열기 때문에, 그 fd 번호는 "
+                                  "부모(ESR)가 받지 않아 여기에 없습니다.");
+    doc_add_ind(d, ST_DIM, 2, "자식 안에서 dup2 후 0, 1, 2번이 된다는 것은 [일반 원리]이고, "
+                              "ESR이 자식 내부를 직접 관찰한 값은 아닙니다.");
+}
+
+static void add_theory(Doc *d, const Analysis *a)
+{
+    static const int FN_COLS[] = { 10 };
+    doc_add(d, ST_THEORY, "[일반 원리] 각 함수가 하는 일 (이번 실행에서 관찰한 값이 아님)");
+    const char *rows[][2] = {
+        { "pipe",    "데이터 통로를 만든다. fd 두 개(읽기 끝, 쓰기 끝)를 돌려준다." },
+        { "open",    "파일을 열어 fd를 받는다. < 는 읽기 전용, > 는 O_TRUNC(내용 비우기), >> 는 O_APPEND(끝에 쓰기)로 연다." },
+        { "fork",    "자기 자신을 복제한 자식 프로세스를 만든다. 부모는 자식 PID를, 자식은 0을 받는다." },
+        { "dup2",    "dup2(a, b): b번 fd가 a번과 같은 대상을 가리키게 한다. 표준 입출력을 파이프로 바꿀 때 쓴다." },
+        { "close",   "쓰지 않는 fd를 닫는다. 쓰기 끝이 하나라도 열려 있으면 읽는 쪽은 입력 끝(EOF)을 받지 못한다." },
+        { "exec",    "현재 프로세스를 다른 프로그램(cat, wc)으로 바꾼다. 성공하면 원래 코드로 돌아오지 않는다." },
+        { "waitpid", "지정한 자식이 끝나기를 기다려 회수하고 종료 상태를 받는다. 회수하지 않으면 좀비로 남는다." },
+    };
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        const char *cells[2] = { rows[i][0], rows[i][1] };
+        doc_add_row(d, ST_NORMAL, 2, FN_COLS, cells, 2);
+    }
+
+    doc_blank(d);
+    doc_add(d, ST_THEORY, "[ESR 실행 순서] runner.c 가 이 순서로 호출합니다. (자식 안의 단계는 코드상 순서)");
+    int two = (a && a->can_run && a->nsegs == 2);
+    doc_add_ind(d, ST_NORMAL, 2, "1. 부모: pipe()로 결과 수집 통로, 명령별 오류 통로%s를 만든다.",
+                two ? ", 명령 연결 파이프" : "");
+    doc_add_ind(d, ST_NORMAL, 2, "2. 부모: 명령마다 exec 보고 통로를 만들고 fork() 한다.");
+    if (a && (a->has_in_redir || a->has_out_redir)) {
+        char what[160];
+        snprintf(what, sizeof what, "%s%s%s",
+                 a->has_in_redir ? "첫 명령은 < 파일" : "",
+                 (a->has_in_redir && a->has_out_redir) ? ", " : "",
+                 a->has_out_redir ? (a->out_append ? "마지막 명령은 >> 파일" : "마지막 명령은 > 파일") : "");
+        doc_add_ind(d, ST_NORMAL, 4, "자식: %s을 open 한다. (실패하면 보고 통로로 알리고 종료 코드 1)", what);
+    }
+    doc_add_ind(d, ST_NORMAL, 4, "자식: dup2로 0, 1, 2번을 연결하고, 원래 fd를 모두 close 한 뒤 execvp.");
+    doc_add_ind(d, ST_NORMAL, 4, "부모: exec 보고 통로를 읽어 exec 성공 여부를 확인한다.");
+    doc_add_ind(d, ST_NORMAL, 2, "3. 부모: 자식에게 넘긴 쓰기 끝%s을 close 한다.",
+                two ? "과 명령 연결 파이프 양쪽 끝" : "");
+    doc_add_ind(d, ST_NORMAL, 2, "4. 부모: poll()로 준비된 통로부터 read() 해 출력과 오류를 모은다.");
+    doc_add_ind(d, ST_NORMAL, 2, "5. 부모: 자식마다 waitpid()를 불러 회수하고 종료 상태를 확인한다.");
+    doc_add_ind(d, ST_DIM, 2, "exec 이후 cat, wc 내부에서 일어나는 일은 ESR이 추적하지 않습니다.");
+}
+
+void view_flow(Doc *d, const Analysis *a, const RunResult *r, int detail)
+{
+    doc_clear(d);
+    if (!a || a->fatal || a->nsegs == 0 || a->segs[0].nwords == 0) {
+        doc_add(d, ST_TITLE, "연결 원리");
+        doc_add(d, ST_NORMAL, "[3 구성/실행] 화면에서 명령을 입력하고 Enter로 분석하면,");
+        doc_add(d, ST_NORMAL, "그 명령의 구성을 바탕으로 연결 그림을 보여 줍니다.");
+        doc_add(d, ST_DIM, "예: cat input.txt | wc -l");
+        doc_blank(d);
+        if (detail)
+            add_theory(d, a);
+        else
+            doc_add(d, ST_DIM, "[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]");
+        return;
+    }
+
+    doc_add(d, ST_TITLE, "연결 원리   명령: %s", a->input);
+    int only_pipes = 1;
+    for (int s = 0; s < a->nsegs; s++)
+        if (a->segs[s].op_after != TK_NONE && a->segs[s].op_after != TK_PIPE)
+            only_pipes = 0;
+
+    doc_add(d, ST_LABEL, "데이터 흐름 (이번 명령의 구성 기준: 명령 %d개, 파이프 %d개)",
+            a->nsegs, a->npipes);
+    if (!a->can_run)
+        doc_add(d, ST_WARN, "이 명령은 실행할 수 없어 아래 그림은 구조 설명일 뿐입니다.");
+
+    if (!only_pipes) {
+        doc_add(d, ST_WARN, "파이프가 아닌 연산자(; && || & 등)가 있어 데이터 흐름 그림을 그리지 않습니다.");
+    } else {
+        doc_blank(d);
+        if (a->has_in_redir)
+            doc_add_ind(d, ST_CODE, 4, "[ 파일 %s ]  (< : 자식 1이 읽기 전용으로 open)", a->in_target);
+        else
+            doc_add_ind(d, ST_CODE, 4, "/dev/null (빈 입력)");
+        for (int s = 0; s < a->nsegs; s++) {
+            const Segment *S = &a->segs[s];
+            arrow(d, "표준 입력(0)");
+            char label[MAX_INPUT_BYTES + 32];
+            snprintf(label, sizeof label, "자식 %d: %s", s + 1, S->nwords ? S->display : "(빈 명령)");
+            char side[MAX_WORD_BYTES + 48];
+            snprintf(side, sizeof side, "표준 오류(2) -> ESR (%s 오류 통로)", S->name);
+            draw_box(d, label, side);
+            /* 그림 위, 아래 끝에 그린 리다이렉션이 아닌 것 (위치 규칙 위반 등) */
+            for (int k = 0; k < S->nredirs; k++) {
+                const Redir *rd = &S->redirs[k];
+                int drawn = (rd->op == TK_REDIR_IN)
+                                ? (s == 0 && a->has_in_redir && strcmp(rd->target, a->in_target) == 0)
+                                : (s == a->nsegs - 1 && a->has_out_redir &&
+                                   strcmp(rd->target, a->out_target) == 0);
+                if (!drawn)
+                    doc_add_ind(d, ST_WARN, 8, "%s %s : 이 위치의 리다이렉션은 실행하지 않습니다",
+                                rd->op == TK_REDIR_IN ? "<" : (rd->op == TK_REDIR_APPEND ? ">>" : ">"),
+                                rd->target);
+            }
+            arrow(d, "표준 출력(1)");
+            if (s < a->nsegs - 1)
+                doc_add_ind(d, ST_CODE, 4, "[ 파이프: 명령 연결 통로 ]");
+        }
+        if (a->has_out_redir)
+            doc_add_ind(d, ST_CODE, 4, "[ 파일 %s ]  (%s : 마지막 자식이 %s로 open)", a->out_target,
+                        a->out_append ? ">>" : ">", a->out_append ? "끝에 덧붙이기" : "내용을 비우고 쓰기");
+        else
+            doc_add_ind(d, ST_CODE, 4, "ESR 화면 (결과 수집 통로)");
+        doc_blank(d);
+        doc_add_ind(d, ST_DIM, 2, "인자로 준 파일 이름은 명령에 글자로 전달될 뿐이고, 그 파일을 여는 것은 명령(자식) 자신입니다.");
+        if (a->has_in_redir || a->has_out_redir)
+            doc_add_ind(d, ST_DIM, 2, "< , > , >> 의 파일은 반대로 ESR 코드가 fork 후 자식 안에서(exec 전에) 열어 "
+                                      "0번이나 1번에 연결합니다. 명령은 파일 이름을 모르고 0번, 1번만 씁니다.");
+        if (a->nsegs == 2)
+            doc_add_ind(d, ST_NORMAL, 2, "%s 의 표준 출력이 파이프를 지나 %s 의 표준 입력이 됩니다.",
+                        a->segs[0].name, a->segs[1].name);
+    }
+
+    doc_blank(d);
+    if (r)
+        add_runtime_record(d, a, r);
+    else if (a->can_run)
+        doc_add(d, ST_DIM, "[실행 기록] 아직 이 명령을 실행하지 않았습니다. [3] 화면에서 실행하면 PID와 fd 번호가 나옵니다.");
+    else
+        doc_add(d, ST_DIM, "[실행 기록] 실행할 수 없는 명령이라 실행 기록이 없습니다.");
+
+    doc_blank(d);
+    if (detail)
+        add_theory(d, a);
+    else
+        doc_add(d, ST_DIM, "[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]");
+}
+
+/* ================= 도움말 ================= */
+
+void view_help(Doc *d)
+{
+    doc_clear(d);
+    doc_add(d, ST_TITLE, "도움말 (? 또는 Esc로 닫기)");
+    doc_add(d, ST_LABEL, "어디서나");
+    doc_add_ind(d, ST_NORMAL, 2, "Tab / Shift+Tab   다음 / 이전 화면");
+    doc_add_ind(d, ST_NORMAL, 2, "Ctrl+C            ESR 종료");
+    doc_add(d, ST_LABEL, "입력 중일 때 (화면 아래에 [입력 중] 표시)");
+    doc_add_ind(d, ST_NORMAL, 2, "글자 입력, Backspace, Delete, 왼쪽/오른쪽, Home/End, Ctrl+U(모두 지우기)");
+    doc_add_ind(d, ST_NORMAL, 2, "Enter             찾기 화면: 검색 / 구성 화면: 분석");
+    doc_add_ind(d, ST_NORMAL, 2, "Esc               입력 끝내기 (단축키를 쓰려면 먼저 Esc)");
+    doc_add(d, ST_LABEL, "입력 중이 아닐 때");
+    doc_add_ind(d, ST_NORMAL, 2, "1 2 3 4           찾기 / 설명 / 구성,실행 / 연결 원리 화면");
+    doc_add_ind(d, ST_NORMAL, 2, "위/아래, PgUp/PgDn, Home/End   스크롤 (찾기 화면: 결과 선택)");
+    doc_add_ind(d, ST_NORMAL, 2, "/ 또는 e          다시 입력");
+    doc_add_ind(d, ST_NORMAL, 2, "?                 이 도움말");
+    doc_add_ind(d, ST_NORMAL, 2, "q                 ESR 종료");
+    doc_add(d, ST_LABEL, "화면별");
+    doc_add_ind(d, ST_NORMAL, 2, "1 찾기     Enter: 설명 보기   r: 선택한 명령 줄을 구성/실행 입력창으로");
+    doc_add_ind(d, ST_NORMAL, 2, "2 설명     n/p 또는 오른쪽/왼쪽: 다음/이전 명령   r: 예시 명령 가져가기");
+    doc_add_ind(d, ST_NORMAL, 2, "3 구성     Enter(입력 중): 분석   Enter(입력 끝): 실행   y/n: 확인 창");
+    doc_add_ind(d, ST_NORMAL, 2, "4 원리     d: 상세 보기 [일반 원리] 켜기/끄기");
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "알아 둘 점");
+    doc_add_bullet(d, ST_NORMAL, 2, "한글 입력 상태에서는 단축키(q, r, y ...)가 동작하지 않을 수 있습니다. 영문 상태로 바꾸세요.");
+    doc_add_bullet(d, ST_NORMAL, 2, "실행되는 명령의 표준 입력은 /dev/null 입니다 (< 파일 을 쓰면 그 파일). 키보드 입력을 기다리는 사용은 지원하지 않습니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "> 는 파일 내용을 지우고 덮어쓰고, >> 는 끝에 덧붙입니다. 둘 다 실행 전에 확인 창이 뜹니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "실행 시간 제한을 넘으면 ESR이 명령을 강제로 끝냅니다. (기본 10초)");
+    doc_add_bullet(d, ST_NORMAL, 2, "실행 중에는 키 입력을 받지 않습니다. (실행 취소 키는 확장 기능)");
+}
