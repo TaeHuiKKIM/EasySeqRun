@@ -60,7 +60,9 @@ class Terminal:
                 if found:
                     x, y = found[-1]
                 else:
-                    x, y = self.locate(label)
+                    framed = [(width(row[:row.index(label)]), y) for y, row in enumerate(rows)
+                              if label in row and '│' in row]
+                    x, y = framed[-1] if framed else self.locate(label)
             else:
                 x, y = self.locate(text)
         else:
@@ -117,7 +119,7 @@ def run():
             t.click('1 찾기')
             t.click('검색어>')
             t.send('\x15복사')
-            t.click('[ 검색 ]')
+            t.send('\r')
             t.expect('미리 보기: cp')
             t.snapshot('search-100x30')
             t.click('mv -v memo.txt memo_old.txt')

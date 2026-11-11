@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Fixed GUI shell, modal safety, and bounded highlight regression."""
+import tempfile
+import re
+from mouse_check import width
+from mouse_check import Terminal, width
+
+def check_highlight(t):
+    # Inspect real terminal SGR backgrounds, not implementation constants.
+    raw = t.tmux('capture-pane', '-p', '-e', '-t', t.name).splitlines()
+    bg = None
+    warm = []
+    for y, line in enumerate(raw):
+        x = 0
+        for part in re.split(r'(\x1b\[[0-9;]*m)', line):
+            if part.startswith('\x1b['):
+                codes = [int(v or 0) for v in part[2:-1].split(';')]
+                i = 0
+                while i < len(codes):
+                    c = codes[i]
+                    if c in (0, 49): bg = None
+                    elif c == 48 and i + 2 < len(codes) and codes[i+1] == 5:
+                        bg = codes[i+2]; i += 2
+                    elif 40 <= c <= 47: bg = c - 40
+                    i += 1
+            else:
+                for ch in part:
+                    w = width(ch)
+                    if bg == 209: warm.extend((x + n, y) for n in range(w))
+                    x += w
+    assert warm, 'Primary action has no highlight'
+    assert all(3 <= x < 21 and y == len(raw)-4 for x,y in warm), warm
+
+def run():
+    with tempfile.TemporaryDirectory(prefix='esr-gui-') as work:
+        t = Terminal(work)
+        try:
+            def footer_pos(label):
+                rows = t.text().splitlines()
+                row = rows[-4]
+                return width(row[:row.index(label)]), len(rows) - 4
+            help_pos = footer_pos('도움말')
+            quit_pos = footer_pos('종료')
+            t.click('3 구성/실행')
+            assert footer_pos('도움말') == help_pos, 'Help button moved between pages'
+            assert footer_pos('종료') == quit_pos, 'Quit button moved between pages'
+            t.click('[ 도움말 ]')
+            t.expect('도움말')
+            assert '[x]' in t.text(), 'Help is not a closeable popup'
+            t.click('1 찾기')
+            assert '[x]' in t.text(), 'Background navigation dismissed popup'
+            t.snapshot('gui-help-100x30')
+            t.click('[ 닫기 ]')
+            t.click('1 찾기')
+            t.click('[ 복사 ]')
+            assert footer_pos('도움말') == help_pos, 'Help moved after search'
+            t.snapshot('gui-search-100x30')
+            check_highlight(t)
+            print('PASS primary color confined to button interior')
+            # Scroll leaves the fixed header and action bar at the same coordinates.
+            rows = t.text().splitlines()
+            top, footer = rows[:4], rows[-5:]
+            t.mouse(30, 15, button=65)
+            after = t.text().splitlines()
+            assert after[:4] == top and after[-5:] == footer
+            print('PASS scrolling preserves fixed chrome')
+            print('PASS fixed action positions and modal background blocking')
+            t.resize(100, 60)
+            t.click('[ 도움말 ]')
+            before_range = re.search(r'(\d+)-(\d+) / (\d+)줄', t.text())
+            assert before_range
+            t.send('\x1b[6~')
+            after_range = re.search(r'(\d+)-(\d+) / (\d+)줄', t.text())
+            assert after_range
+            assert int(before_range[1]) < int(after_range[1]) <= int(before_range[2]), 'Popup PageDown skipped unseen rows'
+            t.click('[ 닫기 ]')
+            t.resize(80, 24)
+            t.click('[ 도움말 ]')
+            t.expect('[x]')
+            t.snapshot('gui-help-80x24')
+            t.click('[ 닫기 ]')
+            print('PASS popup paging in tall terminal and 80x24 close')
+            t.click('[ 종료 ]')
+            t.wait_exit()
+        finally:
+            t.close()
+
+if __name__ == '__main__': run()

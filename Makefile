@@ -66,6 +66,7 @@ tui-test: esr
 # Optional real-terminal mouse integration (tmux and python3)
 mouse-test: esr
 	python3 tests/mouse_check.py
+	python3 tests/gui_check.py
 
 clean:
 	rm -f esr $(OBJS) $(HELPERS)

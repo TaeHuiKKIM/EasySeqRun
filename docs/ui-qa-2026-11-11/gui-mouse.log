@@ -1,0 +1,17 @@
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/ui.c -o src/ui.o
+gcc -O2 -g -o esr src/main.o src/util.o src/doc.o src/cmddb.o src/policy.o src/parser.o src/runner.o src/view.o src/ui.o src/cli.o -lncursesw -ltinfo
+python3 tests/mouse_check.py
+PASS quick-start keyword click
+PASS mouse tab navigation while editing
+PASS mouse analyze and execute pipeline
+PASS literal command output is never treated as UI headings
+PASS wrapped search selection and double click
+PASS modal blocks background; cancel and confirm preserve files
+PASS detail and help wheel scrolling
+PASS 80x24 resize and search wheel action
+PASS small terminal recovery and mouse quit
+python3 tests/gui_check.py
+PASS primary color confined to button interior
+PASS scrolling preserves fixed chrome
+PASS fixed action positions and modal background blocking
+PASS popup paging in tall terminal and 80x24 close
