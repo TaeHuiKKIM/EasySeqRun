@@ -9,6 +9,8 @@ def check_highlight(t):
     # Inspect real terminal SGR backgrounds, not implementation constants.
     raw = t.tmux('capture-pane', '-p', '-e', '-t', t.name).splitlines()
     bg = None
+    fg = None
+    cells = {}
     warm = []
     for y, line in enumerate(raw):
         x = 0
@@ -18,7 +20,11 @@ def check_highlight(t):
                 i = 0
                 while i < len(codes):
                     c = codes[i]
-                    if c in (0, 49): bg = None
+                    if c == 0: bg = None; fg = None
+                    elif c == 49: bg = None
+                    elif c == 39: fg = None
+                    elif c == 38 and i + 2 < len(codes) and codes[i+1] == 5:
+                        fg = codes[i+2]; i += 2
                     elif c == 48 and i + 2 < len(codes) and codes[i+1] == 5:
                         bg = codes[i+2]; i += 2
                     elif 40 <= c <= 47: bg = c - 40
@@ -26,8 +32,11 @@ def check_highlight(t):
             else:
                 for ch in part:
                     w = width(ch)
+                    for n in range(w): cells[x+n, y] = (fg, bg)
                     if bg == 209: warm.extend((x + n, y) for n in range(w))
                     x += w
+    assert cells[2, len(raw)-5] == (209, None), 'Primary border must match its accent without background fill'
+    assert cells[24, len(raw)-4][1] == 235, 'Secondary action needs a bounded neutral surface'
     assert warm, 'Primary action has no highlight'
     assert all(3 <= x < 21 and y == len(raw)-4 for x,y in warm), warm
 

@@ -68,6 +68,7 @@ mouse-test: esr
 	python3 tests/mouse_check.py
 	python3 tests/gui_check.py
 	python3 tests/small_window_check.py
+	python3 tests/tutorial_check.py
 
 clean:
 	rm -f esr $(OBJS) $(HELPERS)

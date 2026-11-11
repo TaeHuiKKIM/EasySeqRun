@@ -19,6 +19,9 @@
 
 #include <curses.h>
 #include <limits.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <sys/stat.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -64,6 +67,8 @@ typedef struct {
     Screen screen;
     int editing[SCR_COUNT];
     int quit;
+    int tutorial_failed;
+    int tutorial_step; /* 0 hidden, 1 search, 2 select, 3 load, 4 run, 5 done */
 
     /* 찾기 */
     LineEdit query;
@@ -106,6 +111,36 @@ typedef struct {
 static App app;                         /* Analysis가 커서 스택 대신 정적 영역에 둔다 */
 static volatile sig_atomic_t g_term_signal = 0;
 static int g_curses_active = 0;
+
+/* First-use preference only; no commands or user inputs are stored. */
+static char tutorial_base[PATH_MAX], tutorial_dir[PATH_MAX], tutorial_marker[PATH_MAX];
+
+static void tutorial_init(void)
+{
+    const char *base = getenv("XDG_CONFIG_HOME");
+    const char *home = getenv("HOME");
+    app.tutorial_step = 1;
+    if (base && base[0] == '/') {
+        if (snprintf(tutorial_base, sizeof tutorial_base, "%s", base) >= (int)sizeof tutorial_base) return;
+    } else if (home && home[0] == '/') {
+        if (snprintf(tutorial_base, sizeof tutorial_base, "%s/.config", home) >= (int)sizeof tutorial_base) return;
+    } else return;
+    if (snprintf(tutorial_dir, sizeof tutorial_dir, "%s/easyseqrun", tutorial_base) >= (int)sizeof tutorial_dir) return;
+    if (snprintf(tutorial_marker, sizeof tutorial_marker, "%s/tutorial-done", tutorial_dir) >= (int)sizeof tutorial_marker) {
+        tutorial_marker[0] = '\0'; return;
+    }
+    if (access(tutorial_marker, F_OK) == 0) app.tutorial_step = 0;
+}
+
+static void tutorial_remember(void)
+{
+    if (!tutorial_marker[0]) return;
+    if (mkdir(tutorial_base, 0700) < 0 && errno != EEXIST) return;
+    if (mkdir(tutorial_dir, 0700) < 0 && errno != EEXIST) return;
+    /* Never overwrite any existing file, including a symlink. */
+    int fd = open(tutorial_marker, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd >= 0) { ssize_t n = write(fd, "done\n", 5); (void)n; close(fd); }
+}
 
 /* ---------------- 기본 도우미 ---------------- */
 
@@ -195,7 +230,7 @@ typedef enum {
     ACT_TAB0, ACT_TAB1, ACT_TAB2, ACT_TAB3,
     ACT_SEARCH, ACT_OPEN, ACT_EXAMPLE, ACT_ANALYZE, ACT_RUN,
     ACT_EDIT, ACT_THEORY, ACT_HELP, ACT_CLOSE, ACT_QUIT,
-    ACT_CONFIRM, ACT_CANCEL, ACT_MORE, ACT_BACK, ACT_DISABLED, ACT_QUERY
+    ACT_CONFIRM, ACT_CANCEL, ACT_MORE, ACT_BACK, ACT_DISABLED, ACT_QUERY, ACT_GUIDE, ACT_GUIDE_CLOSE
 } Action;
 typedef struct { int x, y, width, height; Action action; } Hit;
 static Hit hits[16];
@@ -216,17 +251,22 @@ static int draw_button(int y, int x, const char *label, Action action, int prima
     } else {
         copy_str(text, sizeof text, label);
     }
+    if (primary) {
+        char marked[96];
+        snprintf(marked, sizeof marked, "> %.88s", text);
+        copy_str(text, sizeof text, marked);
+    }
     int width = display_width(text) + 4;
     if (width < 10) width = 10;
     if (fixed_width > width) width = fixed_width;
     if (x + width > COLS - 1 || nhits >= (int)(sizeof hits / sizeof hits[0]))
         return x;
     attr_t a = primary ? (A_BOLD | (has_colors() ? COLOR_PAIR(CP_ACTIVE) : A_REVERSE))
-                       : chrome_attr();
+                       : (has_colors() ? COLOR_PAIR(CP_INPUT) : A_NORMAL);
     /* No persistent colored blanks: border stays neutral, only inner row is filled. */
     attrset(A_NORMAL);
     for (int row = 0; row < 3; row++) mvhline(y + row, x, ' ', width);
-    attrset(action == ACT_DISABLED ? A_DIM : chrome_attr());
+    attrset(action == ACT_DISABLED ? A_DIM : primary ? style_attr(ST_TITLE) : chrome_attr());
     mvhline_set(y, x + 1, WACS_HLINE, width - 2);
     mvhline_set(y + 2, x + 1, WACS_HLINE, width - 2);
     mvadd_wch(y, x, WACS_ULCORNER); mvadd_wch(y, x + width - 1, WACS_URCORNER);
@@ -293,6 +333,8 @@ static void draw_actions(void)
         draw_button(y, 23, back, secondary, 0, 14);
     if (more != ACT_DISABLED) draw_button(y, 38, details, more, 0, 16);
 
+    if (app.screen == SCR_DETAIL && app.detail_more)
+        draw_button(y, 55, "[ 안내 ]", ACT_GUIDE, 0, 10);
     draw_button(y, 66, "[ 종료 ]", ACT_QUIT, 0, 10);
 }
 
@@ -613,8 +655,10 @@ static void space_paragraphs(Doc *d)
 
 static void rebuild_search(void)
 {
-    if (!app.searched)
-        view_tui_home(&app.docs[SCR_SEARCH]);
+    if (!app.searched) {
+        if (app.tutorial_step) doc_clear(&app.docs[SCR_SEARCH]);
+        else view_tui_home(&app.docs[SCR_SEARCH]);
+    }
     else
         app.nitems = view_tui_search(&app.docs[SCR_SEARCH], app.db, &app.so, app.query_utf8,
                                  app.items, app.selected);
@@ -775,6 +819,30 @@ static void draw_popup(void)
     attrset(A_NORMAL);
 }
 
+static void draw_tutorial(void)
+{
+    if (!app.tutorial_step) return;
+    const char *hint;
+    switch (app.tutorial_step) {
+    case 1: hint = app.screen == SCR_SEARCH ? "1/4 검색창에 할 일을 입력하세요. 예: 줄 수" : "1/4 [1 찾기]에서 검색해 보세요."; break;
+    case 2: hint = app.screen == SCR_SEARCH ? "2/4 명령을 고르고 [설명 읽기]를 누르세요." : "2/4 [1 찾기]에서 명령을 골라 보세요."; break;
+    case 3: hint = app.screen == SCR_DETAIL ? "3/4 [이 명령 사용]을 눌러 가져오세요." : "3/4 [2 설명]에서 명령을 확인하세요."; break;
+    case 4:
+        hint = app.screen != SCR_RUN ? "4/4 [3 구성/실행]으로 이동하세요." :
+               app.editing[SCR_RUN] || !app.analyzed ? "4/4 [명령 확인]을 눌러 확인하세요." :
+               !app.an.can_run || app.tutorial_failed ? "4/4 오류를 보고 [수정]에서 고쳐 보세요." :
+               "4/4 [실행하기]를 누르고 결과를 확인하세요.";
+        break;
+    default: hint = "완료 | 다른 명령도 직접 실행해 보세요."; break;
+    }
+    attrset(style_attr(ST_TITLE));
+    put_clipped(2, 2, hint, COLS - 18);
+    attrset(has_colors() ? COLOR_PAIR(CP_INPUT) : A_REVERSE);
+    put_clipped(2, COLS - 14, app.tutorial_step == 5 ? "  닫기  " : " 건너뛰기 ", 12);
+    attrset(A_NORMAL);
+    hits[nhits++] = (Hit){COLS - 14, 2, 12, 1, ACT_GUIDE_CLOSE};
+}
+
 static void render(void)
 {
     if (LINES < MIN_ROWS || COLS < MIN_COLS) {
@@ -872,6 +940,7 @@ static void render(void)
         put_clipped(4, COLS - pw - 2, pos, pw);
 
     draw_actions();
+    draw_tutorial();
 
     /* 메시지와 키 안내 */
     attron(style_attr(app.msg_style));
@@ -921,6 +990,8 @@ static void do_search(void)
     app.scroll[SCR_SEARCH] = 0;
     rebuild_search();
     if (app.nitems > 0) {
+        if (app.tutorial_step == 1) app.tutorial_step = 2;
+        if (app.tutorial_step == 5) app.tutorial_step = 0;
         app.editing[SCR_SEARCH] = 0;
         set_msg(ST_NORMAL, "%s", "");
     } else {
@@ -933,6 +1004,8 @@ static void do_analyze(void)
     char buf[MAX_INPUT_BYTES * 4];
     current_cmdline_utf8(buf, sizeof buf);
     analyze_command(app.db, app.al, buf, &app.an);
+    if (app.an.can_run && app.tutorial_step > 0 && app.tutorial_step < 4) app.tutorial_step = 4;
+    app.tutorial_failed = 0;
     app.analyzed = 1;
     app.result_more = 0;
     app.editing[SCR_RUN] = 0;
@@ -1059,6 +1132,13 @@ static void do_run(void)
         runner_free(&app.run);
     runner_run(&app.an.plan, app.timeout_sec, &app.run);
     app.has_run = 1;
+    if (app.tutorial_step == 4) app.tutorial_failed = 1;
+    if (app.tutorial_step == 4 && !app.run.setup_failed && !app.run.timed_out) {
+        int success = 1;
+        for (int i = 0; i < app.run.ncmds; i++)
+            if (!app.run.proc[i].exited || app.run.proc[i].exit_code != 0) success = 0;
+        if (success) { app.tutorial_failed = 0; app.tutorial_step = 5; tutorial_remember(); }
+    }
     copy_str(app.run_input, sizeof app.run_input, app.an.input);
     rebuild_run();
     rebuild_flow();
@@ -1128,6 +1208,11 @@ static void handle_mouse(void)
             return;
         }
         switch (h.action) {
+        case ACT_GUIDE_CLOSE:
+            app.tutorial_step = 0; tutorial_remember(); rebuild_search(); break;
+        case ACT_GUIDE:
+            app.tutorial_failed = 0; app.tutorial_step = 1; app.editing[SCR_SEARCH] = 1;
+            go_screen(SCR_SEARCH); rebuild_search(); break;
         case ACT_SEARCH: do_search(); break;
         case ACT_QUERY: app.editing[SCR_SEARCH] = 1; break;
         case ACT_ANALYZE: do_analyze(); break;
@@ -1311,6 +1396,7 @@ static void handle_key(int is_fn, wint_t ch)
                 return;
             }
             if (enter) {
+                if (app.tutorial_step > 0 && app.tutorial_step < 3) app.tutorial_step = 3;
                 app.detail_more = 0;
                 app.detail_index = app.items[app.selected].cmd_index;
                 app.scroll[SCR_DETAIL] = 0;
@@ -1386,6 +1472,7 @@ static void handle_key(int is_fn, wint_t ch)
 int ui_main(const CommandDB *db, const AllowList *al, int timeout_sec)
 {
     memset(&app, 0, sizeof app);
+    tutorial_init();
     app.db = db;
     app.al = al;
     app.timeout_sec = timeout_sec;

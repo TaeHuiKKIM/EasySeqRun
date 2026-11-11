@@ -1,0 +1,32 @@
+python3 tests/mouse_check.py
+PASS minimal search input
+PASS mouse tab navigation while editing
+PASS mouse analyze and execute pipeline
+PASS literal command output is never treated as UI headings
+PASS wrapped search selection and double click
+PASS modal blocks background; cancel and confirm preserve files
+PASS detail and help wheel scrolling
+PASS 80x24 resize and search wheel action
+PASS small terminal recovery and mouse quit
+python3 tests/gui_check.py
+PASS home contains only search prompt and essential actions
+PASS primary color confined to button interior
+PASS usage guidance is inside expanded command explanation
+PASS scrolling preserves fixed chrome
+PASS fixed action positions and modal background blocking
+PASS popup paging in tall terminal and 80x24 close
+python3 tests/small_window_check.py
+PASS small window exit confirm 'q' and terminal restored
+PASS small window exit confirm 'Q' and terminal restored
+PASS small window exit confirm '\x03' and terminal restored
+PASS small window exit search 'q' and terminal restored
+PASS small window exit search 'Q' and terminal restored
+PASS small window exit search '\x03' and terminal restored
+PASS small window exit help 'q' and terminal restored
+PASS small window exit help 'Q' and terminal restored
+PASS small window exit help '\x03' and terminal restored
+PASS invisible confirmation ignores execute keys and survives resize
+python3 tests/tutorial_check.py
+PASS real search/select/load/run advances tutorial without auto-execution
+PASS completion persists and hidden replay/skip remain available
+PASS failed command does not complete tutorial

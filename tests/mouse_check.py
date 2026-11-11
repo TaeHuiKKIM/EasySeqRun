@@ -20,7 +20,7 @@ class Terminal:
         self.name = 'esr_mouse_' + str(os.getpid())
         self.cwd = pathlib.Path(cwd)
         self.tmux('new-session', '-d', '-s', self.name, '-x', str(cols), '-y', str(rows),
-            f"cd '{cwd}' && export LC_ALL=C.UTF-8 TERM=xterm-256color; stty -g > before; '{ROOT}/esr'; echo $? > exit; stty -g > after; sleep 60")
+            f"cd '{cwd}' && export LC_ALL=C.UTF-8 TERM=xterm-256color XDG_CONFIG_HOME='{cwd}/.config'; stty -g > before; '{ROOT}/esr'; echo $? > exit; stty -g > after; sleep 60")
         self.drain()
     def tmux(self, *args):
         return subprocess.check_output(['tmux', *args], text=True)
