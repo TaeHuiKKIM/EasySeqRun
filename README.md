@@ -8,9 +8,38 @@
 - 명령 실행은 `system()`이나 `sh -c` 없이 `pipe`, `fork`, `open`, `dup2`, `close`, `execvp`, `poll`,
   `waitpid`를 직접 사용합니다.
 
-> 이 초안의 코드, 데이터, 문서는 AI(Claude)가 작성했고, 8장의 테스트도 AI가 작업 환경에서
-> 실행한 결과입니다. 팀원 각자의 Ubuntu에서 `make test`, `make tui-test`를 다시 돌려 확인하고,
-> 기획안 7장의 AI 활용 기록은 팀이 직접 작성해 주세요.
+> 원본 ZIP의 README에는 코드·데이터·문서의 Claude 작성 표기가 있습니다. 후속 Codex 수정은
+> [변경 이력](docs/changes/README.md)에서 구분합니다. 원본 로그와 후속 자동 검증, 팀원이 실제 Ubuntu에서
+> 실행한 결과 및 코드 이해 확인은 각각 별도로 기록합니다.
+
+## 팀원 빠른 시작
+
+코드를 받은 뒤 `Makefile`이 있는 프로젝트 폴더에서 실행합니다.
+
+```bash
+sudo apt install build-essential pkg-config libncurses-dev
+make
+make run
+```
+
+UI 검사에는 `tmux`, 마우스/튜토리얼 자동 검사에는 `python3`도 필요합니다.
+명령 실행 중에는 키보드 입력을 전달하지 않습니다. 먼저 연습 파일로 확인하세요.
+
+## 협업과 발표 준비
+
+| 필요한 내용 | 문서 |
+| --- | --- |
+| 개발·기록·README 갱신·민감정보 규칙 | [AGENTS.md](AGENTS.md) |
+| 문서 전체 안내와 기록 순서 | [docs/README.md](docs/README.md) |
+| 팀원 담당·인계·공동 파일 변경 | [팀 협업](docs/team/README.md) |
+| 버전별 변경 / 문제 재현과 해결 | [변경 이력](docs/changes/README.md) / [트러블슈팅](docs/troubleshooting/README.md) |
+| AI 질문·채택·수정 / 실제 결정·회의 | [AI 활용](docs/ai-usage/README.md) / [결정 기록](docs/decisions/README.md) |
+| 기록 양식 / 검증 자료 보관 | [Markdown 양식](docs/templates/README.md) / [증거 기준](docs/evidence/README.md) |
+| 발표에 쓸 주장·코드·로그 연결 | [발표 근거](docs/presentation/README.md) |
+
+작업 전 관련 이력을 읽고, 작업 후 코드와 변경 기록을 함께 반영합니다.
+문제가 있었다면 실패한 시도와 원인·회귀 검사를 남깁니다. README는 현재 상태로 고치고 긴 과정은 연결 문서에 보관합니다.
+실제 팀원 이름·담당·회의 합의는 아직 등록되지 않았습니다. 확인된 내용만 팀 문서에 추가합니다.
 
 ## 첫 사용 따라하기와 버튼 상태
 

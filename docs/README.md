@@ -1,0 +1,24 @@
+# 팀 문서 안내
+
+현재 사용법은 프로젝트 README, 작업 규칙은 프로젝트 루트 AGENTS.md를 기준으로 한다.
+
+| 목적 | 위치 | 작성 시점 |
+| --- | --- | --- |
+| 버전별 변경 요약 | [changes](changes/README.md) | 의미 있는 변경마다 |
+| 문제 재현·원인·실패·해결 | [troubleshooting](troubleshooting/README.md) | 문제 조사 시작부터 |
+| 핵심 AI 질문·채택·검증 | [ai-usage](ai-usage/README.md) | 핵심 AI 활용마다 |
+| 합의·대안·범위·역할 결정 | [decisions](decisions/README.md) | 실제 결정/제안 발생 시 |
+| 팀원·담당·충돌 예방 | [team](team/README.md) | 합의된 분담이 바뀔 때 |
+| 로그·캡처·자료 보관 | [evidence](evidence/README.md) | 검증/시연 자료가 생길 때 |
+| 발표 주장과 증거 | [presentation](presentation/README.md) | 발표에 쓸 근거가 생길 때 |
+| 재사용 Markdown 양식 | [templates](templates/README.md) | 기록 작성 시 복사 |
+
+## 기록 흐름
+1. 관련 과거 이력을 읽고 작업한다.
+2. 변경 기록을 작성한다. 문제가 있었다면 트러블슈팅에 원인·시도·실패·해결을 적어 연결한다.
+3. 핵심 AI 활용과 실제 합의가 있다면 각각 기록한다.
+4. README를 현재 상태로 갱신하고 실제 검증·증거를 연결한다.
+5. 발표에 쓸 내용은 주장-근거 목록으로 연결한다. 같은 긴 내용을 여러 문서에 복사하지 않는다.
+
+기존 [LEARNING.md](LEARNING.md)는 학습 설명, [ui-mouse-design.md](ui-mouse-design.md)와 [ui-gui-shell.md](ui-gui-shell.md)는 기존 설계/조사 문서다.
+[test-results](test-results/README.md)는 원본 기록이며 [ui-qa-2026-11-11](ui-qa-2026-11-11/)은 후속 검증 로그다. 새 검증으로 혼동하지 않는다.
