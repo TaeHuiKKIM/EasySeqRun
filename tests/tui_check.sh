@@ -59,12 +59,12 @@ start_session() {   # $1 = 끝난 뒤 남길 파일 접두사
 
 echo "== 화면 모드 (tmux 100x30) =="
 start_session normal
-check "T1 시작 화면" "검색어>" "1 찾기" "바로 시작하기"
+check "T1 시작 화면" "검색어>" "1 찾기" "검색창에 할 일을 입력하세요"
 
 text "복사"; keys Enter
 check "T2 한글 검색어 입력과 결과" "cp -v fruits.txt backup.txt" "함께 알아볼 명령" "원본은 그대로 남음"
 keys Down
-check "T3 아래 키로 선택 이동 -> 미리 보기 mv" "미리 보기: mv"
+check "T3 아래 키로 선택 이동 -> 미리 보기 mv" ">   mv -v memo.txt memo_old.txt"
 keys Up; keys Enter
 check "T4 Enter -> 설명 화면" "명령어 cp" "[고정 예시]" "실행 허용"
 keys r

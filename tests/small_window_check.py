@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Real-terminal small-window exits and invisible confirmation safety."""
+import pathlib
+import tempfile
+from mouse_check import Terminal
+
+def prepare(t, state):
+    if state == 'help': t.open_help()
+    if state == 'confirm':
+        t.click('3 구성/실행')
+        t.send('cp input.txt copy.txt\r\r')
+        t.expect('실행할까요?')
+
+def run():
+    for state in ['confirm', 'search', 'help']:
+        for key in ['q', 'Q', '\x03']:
+            with tempfile.TemporaryDirectory(prefix='esr-small-') as work:
+                pathlib.Path(work, 'input.txt').write_text('original\n')
+                t = Terminal(work)
+                try:
+                    prepare(t, state)
+                    t.resize(60, 15)
+                    t.expect('터미널이 작습니다')
+                    t.send(key)
+                    t.wait_exit()
+                    assert not pathlib.Path(work, 'copy.txt').exists()
+                    print('PASS small window exit', state, repr(key), 'and terminal restored')
+                finally: t.close()
+    with tempfile.TemporaryDirectory(prefix='esr-small-safe-') as work:
+        pathlib.Path(work, 'input.txt').write_text('original\n')
+        t = Terminal(work)
+        try:
+            prepare(t, 'confirm')
+            t.resize(60, 15)
+            t.send('yY\r')
+            assert not pathlib.Path(work, 'copy.txt').exists(), 'Invisible confirmation executed'
+            t.resize(100, 30)
+            t.expect('실행할까요?')
+            t.click('[ 취소 ]')
+            t.click('[ 종료 ]')
+            t.wait_exit()
+            print('PASS invisible confirmation ignores execute keys and survives resize')
+        finally: t.close()
+
+if __name__ == '__main__': run()

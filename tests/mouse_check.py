@@ -68,6 +68,10 @@ class Terminal:
         else:
             x, y = self.locate(text)
         self.mouse(x, y, double=double)
+    def open_help(self):
+        self.send('\x1b')
+        self.send('?')
+        self.expect('[x]')
     def snapshot(self, name):
         dest = ROOT / 'tests' / 'out' / 'mouse'
         dest.mkdir(parents=True, exist_ok=True)
@@ -80,6 +84,8 @@ class Terminal:
         end = time.monotonic() + 5
         while not (self.cwd / 'after').exists() and time.monotonic() < end:
             self.drain()
+        assert (self.cwd / 'exit').exists(), 'Program did not exit'
+        assert (self.cwd / 'after').exists(), 'Terminal restore was not recorded'
         assert (self.cwd / 'exit').read_text().strip() == '0'
         assert (self.cwd / 'before').read_text() == (self.cwd / 'after').read_text(), 'Terminal settings were not restored'
     def close(self):
@@ -93,9 +99,9 @@ def run():
         try:
             t.expect('검색어>')
             t.snapshot('home-100x30')
-            t.click('[ 줄 수 ]')
+            t.send('줄 수\r')
             t.expect('검색 결과: 줄 수')
-            print('PASS quick-start keyword click')
+            print('PASS minimal search input')
             t.click('3 구성/실행')
             t.expect('명령>')
             print('PASS mouse tab navigation while editing')
@@ -120,14 +126,14 @@ def run():
             t.click('검색어>')
             t.send('\x15복사')
             t.send('\r')
-            t.expect('미리 보기: cp')
+            t.expect('>   cp -v fruits.txt backup.txt')
             t.snapshot('search-100x30')
             t.click('mv -v memo.txt memo_old.txt')
-            t.expect('미리 보기: mv')
+            t.expect('>   mv -v memo.txt memo_old.txt')
             t.click('cp -v fruits.txt backup.txt', double=True)
             t.expect('명령어 cp')
             t.snapshot('detail-brief-100x30')
-            t.click('[ 이 명령 가져오기 ]')
+            t.click('[ 이 명령 사용 ]')
             t.expect('명령> cp -v fruits.txt backup.txt')
             print('PASS wrapped search selection and double click')
             # Replace example with a fixture that exists; preserve confirm path.
@@ -152,7 +158,7 @@ def run():
             t.mouse(30, 15, button=65)
             assert before != t.text(), 'Wheel down did not scroll detail'
             t.snapshot('detail-100x30')
-            t.click('[ 도움말 ]')
+            t.open_help()
             t.expect('도움말')
             t.mouse(30, 15, button=65)
             t.click('[ 닫기 ]')
@@ -163,7 +169,7 @@ def run():
             t.click('1 찾기')
             t.click('검색어>')
             t.send('\x15복사\r')
-            t.expect('미리 보기: cp')
+            t.expect('>   cp -v fruits.txt backup.txt')
             t.mouse(30, 10, button=65)
             t.click('[ 설명 읽기 ]')
             t.expect('명령어 cp')

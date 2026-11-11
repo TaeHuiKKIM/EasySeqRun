@@ -895,25 +895,8 @@ void view_help(Doc *d)
 
 void view_tui_home(Doc *d)
 {
-    static const char *quick[] = { "복사", "줄 수", "내용 보기", "정렬" };
-    static const char *meaning[] = {
-        "파일을 복사하고 싶어요", "파일이 몇 줄인지 알고 싶어요",
-        "파일 내용을 보고 싶어요", "내용을 순서대로 정리하고 싶어요"
-    };
     doc_clear(d);
-    doc_add(d, ST_TITLE, "어떤 작업을 하고 싶으세요?");
-    doc_add(d, ST_NORMAL, "검색창에 한글이나 명령어를 입력하세요. 예: 복사, 줄 수, ls");
-    doc_blank(d);
-    doc_add(d, ST_LABEL, "바로 시작하기  |  아래 항목을 클릭하세요");
-    for (int i = 0; i < 4; i++) {
-        doc_add_ind(d, ST_CODE, 2, "[ %s ]  %s", quick[i], meaning[i]);
-        doc_mark_last_selectable(d, i);
-        doc_blank(d);
-    }
-    doc_add(d, ST_LABEL, "사용 순서");
-    doc_add_ind(d, ST_NORMAL, 2, "1. 검색하기   2. 설명 읽기   3. 명령 확인 후 실행하기");
-    doc_blank(d);
-    doc_add(d, ST_DIM, "등록된 키워드만 검색합니다. 더 많은 키워드는 [도움말]에서 확인하세요.");
+    doc_add(d, ST_TITLE, "검색창에 할 일을 입력하세요. 예: 복사, 줄 수");
 }
 
 static void tui_search_item(Doc *d, int id, const char *cmd, const char *rel,
@@ -948,22 +931,14 @@ int view_tui_search(Doc *d, const CommandDB *db, const SearchOutput *so,
         doc_add(d, ST_WARN, "검색 결과가 없습니다.");
         doc_blank(d);
         doc_add(d, ST_NORMAL, "등록된 키워드나 명령어 이름으로 다시 검색해 보세요.");
-        list_registered_keywords(d, db);
+        doc_add(d, ST_DIM, "예: 복사, 줄 수, ls");
         return 0;
     }
-    if (selected >= 0 && selected < n) {
-        const CommandInfo *c = &db->cmds[items[selected].cmd_index];
-        doc_add(d, ST_LABEL, "미리 보기: %s", c->name);
-        doc_add_ind(d, ST_NORMAL, 2, "%s", c->summary);
-        doc_blank(d);
-        doc_add_ind(d, ST_CODE, 2, "%s", items[selected].cmdline);
-    }
+    (void)selected; /* selection is indicated by the renderer, not repeated prose */
     if (so->keyword && so->keyword->note) {
         doc_blank(d);
         doc_add_bullet(d, ST_WARN, 0, "%s", so->keyword->note);
     }
-    doc_blank(d);
-    doc_add(d, ST_DIM, "%d개를 찾았습니다. 클릭으로 선택하고 [설명 읽기]를 누르세요.", n);
     return n;
 }
 
@@ -986,7 +961,7 @@ void view_tui_command(Doc *d, const CommandDB *db, int cmd_index, const AllowLis
         doc_blank(d);
         doc_add(d, ST_STATIC, "[고정 예시] 이렇게 사용해 보세요");
         doc_add_ind(d, ST_CODE, 2, "%s", x->cmd);
-        doc_add(d, ST_DIM, "예상 결과입니다. 실제 실행 결과와 구분하세요.");
+
         if (x->file) {
             doc_add_ind(d, ST_LABEL, 2, "입력 파일: %s", x->file);
             for (int i = 0; i < x->nin; i++)
@@ -998,9 +973,7 @@ void view_tui_command(Doc *d, const CommandDB *db, int cmd_index, const AllowLis
             doc_add_ind(d, ST_CODE, 4, "%s", x->out[i]);
     }
     doc_blank(d);
-    doc_add(d, ST_LABEL, "다음 단계");
-    doc_add_ind(d, ST_NORMAL, 2, "[이 명령 가져오기]를 누르면 실행 전에 명령을 확인할 수 있습니다.");
-    doc_add_ind(d, ST_DIM, 2, "전체 옵션과 주의사항은 [자세히 읽기]에서 확인하세요.");
+
 }
 
 void view_tui_analysis(Doc *d, const Analysis *a)

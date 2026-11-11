@@ -264,7 +264,7 @@ static void draw_actions(void)
         secondary = ACT_QUERY; back = "[ 다시 입력 ]";
         break;
     case SCR_DETAIL:
-        label = "[ 이 명령 가져오기 ]"; primary = ACT_EXAMPLE; more = ACT_MORE;
+        label = "[ 이 명령 사용 ]"; primary = ACT_EXAMPLE; more = ACT_MORE;
         if (app.detail_more) details = "[ 간단히 보기 ]";
         break;
     case SCR_RUN: {
@@ -289,9 +289,10 @@ static void draw_actions(void)
     default: break;
     }
     draw_button(y, 2, label, primary, 1, 20);
-    draw_button(y, 23, back, secondary, 0, 14);
-    draw_button(y, 38, details, more, 0, 16);
-    draw_button(y, 55, "[ 도움말 ]", ACT_HELP, 0, 10);
+    if (app.screen != SCR_SEARCH || app.searched)
+        draw_button(y, 23, back, secondary, 0, 14);
+    if (more != ACT_DISABLED) draw_button(y, 38, details, more, 0, 16);
+
     draw_button(y, 66, "[ 종료 ]", ACT_QUIT, 0, 10);
 }
 
@@ -627,6 +628,18 @@ static void rebuild_detail(void)
     else
         view_tui_command(&app.docs[SCR_DETAIL], app.db, app.detail_index, app.al);
     if (!app.detail_more) space_paragraphs(&app.docs[SCR_DETAIL]);
+    else {
+        Doc guide;
+        doc_init(&guide);
+        view_tui_help(&guide, app.db);
+        doc_blank(&app.docs[SCR_DETAIL]);
+        doc_add(&app.docs[SCR_DETAIL], ST_TITLE, "프로그램 사용 안내");
+        for (int i = 0; i < guide.n; i++) {
+            doc_add(&app.docs[SCR_DETAIL], guide.lines[i].style, "%s", guide.lines[i].text);
+            app.docs[SCR_DETAIL].lines[app.docs[SCR_DETAIL].n - 1].cont_indent = guide.lines[i].cont_indent;
+        }
+        doc_free(&guide);
+    }
 }
 
 static int run_matches_analysis(void)
@@ -639,18 +652,8 @@ static void rebuild_run(void)
     Doc *d = &app.docs[SCR_RUN];
     if (!app.analyzed) {
         doc_clear(d);
-        doc_add(d, ST_TITLE, "명령을 확인한 뒤 실행하세요");
-        doc_blank(d);
-        doc_add(d, ST_LABEL, "1. 위 입력창에 명령 입력");
-        doc_add_ind(d, ST_CODE, 2, "cat input.txt | wc -l");
-        doc_blank(d);
-        doc_add(d, ST_LABEL, "2. [명령 확인] 클릭");
-        doc_add_ind(d, ST_NORMAL, 2, "명령의 뜻과 실행 가능 여부를 먼저 보여 줍니다.");
-        doc_blank(d);
-        doc_add(d, ST_LABEL, "3. 내용을 확인하고 [실행하기] 클릭");
-        doc_add_ind(d, ST_NORMAL, 2, "파일을 바꾸는 명령은 한 번 더 확인합니다.");
-        doc_blank(d);
-        doc_add(d, ST_DIM, "명령 하나 또는 파이프 1개를 지원합니다. 자세한 범위는 [도움말]을 보세요.");
+        doc_add(d, ST_TITLE, "실행할 명령을 입력하세요.");
+        doc_add(d, ST_DIM, "예: cat input.txt | wc -l");
         return;
     }
     if (run_matches_analysis() && !app.result_more) {
@@ -687,7 +690,7 @@ static void draw_too_small(void)
 {
     erase();
     char buf[160];
-    snprintf(buf, sizeof buf, "터미널이 작습니다: 현재 %dx%d", COLS, LINES);
+    snprintf(buf, sizeof buf, "q: 종료 | 터미널이 작습니다: 현재 %dx%d", COLS, LINES);
     put_clipped(0, 0, buf, COLS);
     snprintf(buf, sizeof buf, "최소 %dx%d (가로x세로)가 필요합니다.", MIN_COLS, MIN_ROWS);
     if (LINES > 1)
@@ -804,7 +807,7 @@ static void render(void)
         tx = draw_tab(tx, tab, (Action)(ACT_TAB0 + tab_index), tab_index == (int)app.screen);
     }
     attron(A_DIM);
-    put_clipped(2, 2, "한글 명령어 안내 / 실행 도우미", COLS - 4);
+
     attroff(A_DIM);
 
     /* 2줄: 입력창 또는 부제목 */
@@ -836,11 +839,7 @@ static void render(void)
     mvhline_set(4, 2, WACS_HLINE, COLS - 4);
     attroff(A_DIM);
     char status[256];
-    snprintf(status, sizeof status, " %s ", app.show_help ? "도움말 | 휠로 스크롤하세요" :
-             app.overlay ? "파일 변경 확인 | 취소하거나 실행을 선택하세요" :
-             app.screen == SCR_SEARCH ? "검색하기 | 클릭으로 선택, 더블클릭으로 설명" :
-             app.screen == SCR_DETAIL ? "설명 읽기 | 명령을 가져와 내 파일에 적용해 보세요" :
-             app.screen == SCR_FLOW ? "연결 원리 | 데이터가 이동하는 순서입니다" : "명령 확인 후 실행");
+    snprintf(status, sizeof status, " ");
     int st_style = ST_DIM;
     if (app.screen == SCR_RUN && !app.overlay && !app.show_help) {
         char now[MAX_INPUT_BYTES * 4];
@@ -880,7 +879,7 @@ static void render(void)
     attroff(style_attr(app.msg_style));
     fill_row(LINES - 1, chrome_attr());
     attron(chrome_attr());
-    put_clipped(LINES - 1, 1, key_help(), COLS - 2);
+    if (app.show_help) put_clipped(LINES - 1, 1, key_help(), COLS - 2);
     attroff(chrome_attr());
 
     if (app.overlay || app.show_help) draw_popup();
@@ -923,10 +922,9 @@ static void do_search(void)
     rebuild_search();
     if (app.nitems > 0) {
         app.editing[SCR_SEARCH] = 0;
-        set_msg(ST_OK, "%d개를 찾았습니다. 위/아래로 고른 뒤 Enter: 설명, r: 명령 가져가기",
-                app.nitems);
+        set_msg(ST_NORMAL, "%s", "");
     } else {
-        set_msg(ST_WARN, "검색 결과가 없습니다. 등록된 키워드를 확인하세요.");
+        set_msg(ST_NORMAL, "%s", "");
     }
 }
 
@@ -943,11 +941,9 @@ static void do_analyze(void)
     rebuild_run();
     rebuild_flow();
     if (app.an.can_run)
-        set_msg(app.an.needs_confirm ? ST_WARN : ST_OK, "%s",
-                app.an.needs_confirm ? "실행할 수 있습니다. Enter를 누르면 확인 창이 뜹니다."
-                                     : "실행할 수 있습니다. Enter: 실행, e: 고치기");
+        set_msg(ST_NORMAL, "%s", "");
     else
-        set_msg(ST_BAD, "실행할 수 없는 명령입니다. 아래 이유를 확인하고 e로 고치세요.");
+        set_msg(ST_BAD, "명령을 실행할 수 없습니다.");
 }
 
 static void load_into_run(const char *cmdline)
@@ -975,6 +971,21 @@ static int confirm_dialog(void)
         }
         if (r == ERR || (r == KEY_CODE_YES && ch == KEY_RESIZE))
             continue;
+        /* The small-screen notice is the only visible UI: never accept a hidden
+         * destructive confirmation, and make its advertised quit keys global. */
+        if (LINES < MIN_ROWS || COLS < MIN_COLS) {
+            if (r == OK && (ch == 'q' || ch == 'Q' || ch == KEY_CTRL_C)) {
+                app.quit = 1;
+                break;
+            }
+            if (r == OK && (ch == 'n' || ch == 'N' || ch == KEY_ESC))
+                break;
+            if (r == KEY_CODE_YES && ch == KEY_MOUSE) {
+                MEVENT ignored;
+                getmouse(&ignored);
+            }
+            continue;
+        }
         if (r == KEY_CODE_YES && ch == KEY_MOUSE) {
             MEVENT ev;
             if (getmouse(&ev) != OK || LINES < MIN_ROWS || COLS < MIN_COLS)
@@ -1057,7 +1068,7 @@ static void do_run(void)
     else if (app.run.timed_out)
         set_msg(ST_WARN, "시간 제한으로 강제 종료했습니다. 결과와 안내를 확인하세요.");
     else
-        set_msg(ST_OK, "실행을 마쳤습니다 (%.2f초). [자세히 읽기]: 명령 설명과 전체 기록",
+        set_msg(ST_OK, "실행을 마쳤습니다 (%.2f초).",
                 (double)app.run.elapsed_ms / 1000.0);
 }
 
@@ -1218,7 +1229,7 @@ static void handle_key(int is_fn, wint_t ch)
     if (app.editing[app.screen]) {
         if (!is_fn && ch == KEY_ESC) {
             app.editing[app.screen] = 0;
-            set_msg(ST_NORMAL, "입력을 끝냈습니다. 단축키를 쓸 수 있습니다. (/ 또는 e: 다시 입력)");
+            set_msg(ST_NORMAL, "%s", "");
             return;
         }
         if (app.screen == SCR_SEARCH) {
@@ -1270,8 +1281,7 @@ static void handle_key(int is_fn, wint_t ch)
         case '/': case 'e': case 'E':
             if (app.screen == SCR_SEARCH || app.screen == SCR_RUN) {
                 app.editing[app.screen] = 1;
-                set_msg(ST_NORMAL, "입력 중입니다. Enter: %s, Esc: 입력 끝",
-                        app.screen == SCR_SEARCH ? "검색" : "분석");
+                set_msg(ST_NORMAL, "%s", "");
             } else if (app.screen == SCR_DETAIL || app.screen == SCR_FLOW) {
                 go_screen(app.screen == SCR_DETAIL ? SCR_SEARCH : SCR_RUN);
                 app.editing[app.screen] = 1;
@@ -1306,7 +1316,7 @@ static void handle_key(int is_fn, wint_t ch)
                 app.scroll[SCR_DETAIL] = 0;
                 rebuild_detail();
                 go_screen(SCR_DETAIL);
-                set_msg(ST_NORMAL, "r 또는 Enter: 예시 명령을 구성/실행 화면으로 가져가기");
+                set_msg(ST_NORMAL, "%s", "");
                 return;
             }
             if (!is_fn && (ch == 'r' || ch == 'R')) {
@@ -1391,7 +1401,7 @@ int ui_main(const CommandDB *db, const AllowList *al, int timeout_sec)
     app.editing[SCR_SEARCH] = 1;
     app.editing[SCR_RUN] = 1;
     rebuild_all();
-    set_msg(ST_NORMAL, "하고 싶은 일을 한글로 입력하고 Enter를 누르세요. ?: 도움말 (입력 중에는 Esc 후)");
+    set_msg(ST_NORMAL, "%s", "");
 
     if (!initscr()) {
         fprintf(stderr, "esr: 화면을 초기화하지 못했습니다\n");

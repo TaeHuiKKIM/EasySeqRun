@@ -35,16 +35,18 @@ def run():
     with tempfile.TemporaryDirectory(prefix='esr-gui-') as work:
         t = Terminal(work)
         try:
+            home = t.text()
+            assert '검색창에 할 일을 입력하세요' in home
+            assert not any(word in home for word in ['어떤 작업', '바로 시작하기', '사용 순서', '도움말'])
+            print('PASS home contains only search prompt and essential actions')
             def footer_pos(label):
                 rows = t.text().splitlines()
                 row = rows[-4]
                 return width(row[:row.index(label)]), len(rows) - 4
-            help_pos = footer_pos('도움말')
             quit_pos = footer_pos('종료')
             t.click('3 구성/실행')
-            assert footer_pos('도움말') == help_pos, 'Help button moved between pages'
             assert footer_pos('종료') == quit_pos, 'Quit button moved between pages'
-            t.click('[ 도움말 ]')
+            t.open_help()
             t.expect('도움말')
             assert '[x]' in t.text(), 'Help is not a closeable popup'
             t.click('1 찾기')
@@ -52,11 +54,16 @@ def run():
             t.snapshot('gui-help-100x30')
             t.click('[ 닫기 ]')
             t.click('1 찾기')
-            t.click('[ 복사 ]')
-            assert footer_pos('도움말') == help_pos, 'Help moved after search'
+            t.click('검색어>'); t.send('복사\r')
+            assert footer_pos('종료') == quit_pos, 'Quit moved after search'
             t.snapshot('gui-search-100x30')
             check_highlight(t)
             print('PASS primary color confined to button interior')
+            t.click('[ 설명 읽기 ]')
+            t.click('[ 자세히 읽기 ]')
+            t.send('\x1bOF')  # xterm application-mode End, matching the PTY TERM
+            t.expect('실제 한글 입력 전환')
+            print('PASS usage guidance is inside expanded command explanation')
             # Scroll leaves the fixed header and action bar at the same coordinates.
             rows = t.text().splitlines()
             top, footer = rows[:4], rows[-5:]
@@ -66,7 +73,7 @@ def run():
             print('PASS scrolling preserves fixed chrome')
             print('PASS fixed action positions and modal background blocking')
             t.resize(100, 60)
-            t.click('[ 도움말 ]')
+            t.open_help()
             before_range = re.search(r'(\d+)-(\d+) / (\d+)줄', t.text())
             assert before_range
             t.send('\x1b[6~')
@@ -75,7 +82,7 @@ def run():
             assert int(before_range[1]) < int(after_range[1]) <= int(before_range[2]), 'Popup PageDown skipped unseen rows'
             t.click('[ 닫기 ]')
             t.resize(80, 24)
-            t.click('[ 도움말 ]')
+            t.open_help()
             t.expect('[x]')
             t.snapshot('gui-help-80x24')
             t.click('[ 닫기 ]')

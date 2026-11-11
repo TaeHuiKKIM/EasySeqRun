@@ -1,0 +1,2 @@
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/view.c -o src/view.o
+gcc -O2 -g -o esr src/main.o src/util.o src/doc.o src/cmddb.o src/policy.o src/parser.o src/runner.o src/view.o src/ui.o src/cli.o -lncursesw -ltinfo
