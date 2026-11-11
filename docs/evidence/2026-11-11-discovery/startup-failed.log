@@ -1,0 +1,16 @@
+PASS partial Korean keyword search
+PASS catalog selects command without execution
+Traceback (most recent call last):
+  File "/src/tests/discovery_check.py", line 59, in <module>
+    for name in sys.argv[1:] or cases: cases[name]()
+                                       ^^^^^^^^^^^^^
+  File "/src/tests/discovery_check.py", line 31, in options
+    t.send('ls\r');t.click('[ 설명 읽기 ]');t.click('[ 옵션 선택 ]')
+                   ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/src/tests/mouse_check.py", line 65, in click
+    x, y = framed[-1] if framed else self.locate(label)
+                                     ^^^^^^^^^^^^^^^^^^
+  File "/src/tests/mouse_check.py", line 43, in locate
+    raise AssertionError(f'No clickable text {text!r}\n{self.text()}')
+AssertionError: No clickable text '설명 읽기'
+ls

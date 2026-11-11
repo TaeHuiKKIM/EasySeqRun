@@ -6,13 +6,16 @@ from mouse_check import Terminal
 
 def prepare(t, state):
     if state == 'help': t.open_help()
+    if state == 'catalog': t.click('[ 명령 목록 ]')
+    if state == 'options':
+        t.send('head\r'); t.click('[ 설명 읽기 ]'); t.click('[ 옵션 선택 ]')
     if state == 'confirm':
         t.click('3 구성/실행')
         t.send('cp input.txt copy.txt\r\r')
         t.expect('실행할까요?')
 
 def run():
-    for state in ['confirm', 'search', 'help']:
+    for state in ['confirm', 'search', 'help', 'catalog', 'options']:
         for key in ['q', 'Q', '\x03']:
             with tempfile.TemporaryDirectory(prefix='esr-small-') as work:
                 pathlib.Path(work, 'input.txt').write_text('original\n')

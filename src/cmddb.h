@@ -102,14 +102,23 @@ const OptionInfo  *cmddb_find_option(const CommandInfo *cmd, const char *opt);
 const char *cmddb_exit_meaning(const CommandInfo *cmd, int code);
 const char *relation_label(Relation rel);
 
+#define MAX_SEARCH_MATCHES (MAX_COMMANDS + MAX_KEYWORDS * MAX_RESULTS)
 typedef struct {
-    char query_norm[128];          /* 공백을 지우고 영문 소문자로 바꾼 검색어 */
-    const KeywordEntry *keyword;   /* 일치한 한글 키워드 (없으면 NULL) */
-    const CommandInfo *command;    /* 명령어 이름과 일치 (없으면 NULL) */
+    int cmd_index;
+    const char *cmdline;
+    const char *summary;
+    Relation rel;
+    int name_match;
+} SearchMatch;
+typedef struct {
+    char query_norm[128];
+    const KeywordEntry *keyword; /* exact match, retained for its note */
+    const CommandInfo *command;  /* exact name match */
+    SearchMatch matches[MAX_SEARCH_MATCHES];
+    int nmatch;
 } SearchOutput;
 
-/* 등록된 키워드(또는 명령어 이름)와 공백을 무시하고 "완전히 일치"하는지만 본다.
- * 문장을 이해하거나 비슷한 말을 추측하지 않는다. 찾으면 1, 없으면 0. */
+/* Exact names/keywords first, then partial names/keywords/aliases. No NLP. */
 int cmddb_search(const CommandDB *db, const char *query, SearchOutput *out);
 
 #endif

@@ -1,0 +1,14 @@
+tests/bin/esr_feature_check data/commands.txt
+PASS partial Korean search and exact-match ordering
+PASS aliases, duplicate suppression, empty and unknown queries
+PASS short clusters, UTF-8 operands, unknown option rejection
+PASS attached values and missing/multiword value rejection
+PASS builder cannot introduce pipes/redirections/control characters
+PASS byte and word count limits without truncating commands
+PASS multiple value options preserve argument order
+PASS option ordering and echo suffix operands retain their meaning
+python3 tests/discovery_check.py
+PASS partial Korean keyword search
+PASS catalog selects command without execution
+PASS options flags/values/operands and existing file confirmation
+PASS 80x24 keyboard, scrolling, validation, cancel and no auto-execution

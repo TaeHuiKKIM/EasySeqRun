@@ -22,3 +22,5 @@
 
 기존 [LEARNING.md](LEARNING.md)는 학습 설명, [ui-mouse-design.md](ui-mouse-design.md)와 [ui-gui-shell.md](ui-gui-shell.md)는 기존 설계/조사 문서다.
 [test-results](test-results/README.md)는 원본 기록이며 [ui-qa-2026-11-11](ui-qa-2026-11-11/)은 후속 검증 로그다. 새 검증으로 혼동하지 않는다.
+
+최신 기능: [부분 검색·목록·옵션 선택](changes/2026-11-11-search-catalog-options.md). 검색은 `src/cmddb.c`, 단일 명령 구성은 `src/builder.c`, 화면 이벤트는 `src/ui.c`를 본다. [해당 검증 자료](evidence/2026-11-11-discovery/README.md)는 원본 ZIP 로그와 구분한다.

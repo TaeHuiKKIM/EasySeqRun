@@ -74,7 +74,7 @@ void view_search_home(Doc *d, const CommandDB *db)
     doc_clear(d);
     doc_add(d, ST_TITLE, "한글 키워드로 명령어 찾기");
     doc_add(d, ST_NORMAL, "하고 싶은 일을 입력하고 Enter를 누르세요. 예: 복사, 줄 수, 정렬");
-    doc_add(d, ST_DIM, "검색은 아래에 등록된 키워드와 (공백을 무시하고) 정확히 같은지만 비교합니다.");
+    doc_add(d, ST_DIM, "키워드, 별칭, 명령어 이름의 일부로 검색합니다. 정확히 일치하는 결과가 먼저 나옵니다.");
     doc_add(d, ST_DIM, "문장의 뜻을 이해하거나 비슷한 말을 추측하지는 않습니다.");
     doc_blank(d);
     list_registered_keywords(d, db);
@@ -95,7 +95,7 @@ int view_search(Doc *d, const CommandDB *db, const SearchOutput *so, const char 
 {
     doc_clear(d);
     int n = 0;
-    if (!so->keyword && !so->command) {
+    if (!so->nmatch) {
         doc_add(d, ST_WARN, "\"%s\" 에 대한 검색 결과가 없습니다.", query);
         doc_add(d, ST_NORMAL, "아래의 등록된 키워드나 명령어 이름을 입력해 보세요.");
         doc_blank(d);
@@ -108,27 +108,12 @@ int view_search(Doc *d, const CommandDB *db, const SearchOutput *so, const char 
     doc_add(d, ST_TITLE, "검색 결과: %s", query);
     doc_add_row(d, ST_LABEL, 2, RES_COLS, head, 3);
 
-    if (so->keyword) {
-        const KeywordEntry *k = so->keyword;
-        for (int i = 0; i < k->nresults && n < MAX_SEARCH_ITEMS; i++) {
-            const KeywordResult *r = &k->results[i];
-            const char *cells[3] = { r->cmdline, relation_label(r->rel), r->short_desc };
-            doc_add_row(d, r->rel == REL_CONFUSABLE ? ST_WARN : ST_NORMAL, 2,
-                        RES_COLS, cells, 3);
-            doc_mark_last_selectable(d, n);
-            items[n].cmd_index = r->cmd_index;
-            items[n].cmdline = r->cmdline;
-            n++;
-        }
-    }
-    if (so->command && n < MAX_SEARCH_ITEMS) {
-        const CommandInfo *c = so->command;
-        const char *cells[3] = { c->name, "명령어 이름", c->summary };
-        doc_add_row(d, ST_NORMAL, 2, RES_COLS, cells, 3);
+    for (int i = 0; i < so->nmatch && n < MAX_SEARCH_ITEMS; i++) {
+        const SearchMatch *m = &so->matches[i];
+        const char *cells[3] = {m->cmdline, m->name_match ? "명령어 이름" : relation_label(m->rel), m->summary};
+        doc_add_row(d, m->rel == REL_CONFUSABLE ? ST_WARN : ST_NORMAL, 2, RES_COLS, cells, 3);
         doc_mark_last_selectable(d, n);
-        items[n].cmd_index = (int)(c - db->cmds);
-        items[n].cmdline = c->name;
-        n++;
+        items[n++] = (SearchItem){m->cmd_index, m->cmdline};
     }
     doc_add(d, ST_DIM, "%d개를 찾았습니다.", n);
     if (so->keyword && so->keyword->note)
@@ -912,20 +897,14 @@ static void tui_search_item(Doc *d, int id, const char *cmd, const char *rel,
 int view_tui_search(Doc *d, const CommandDB *db, const SearchOutput *so,
                     const char *query, SearchItem *items, int selected)
 {
+    (void)db;
     doc_clear(d);
     int n = 0;
     doc_add(d, ST_TITLE, "검색 결과: %s", query);
-    if (so->keyword) {
-        for (int i = 0; i < so->keyword->nresults && n < MAX_SEARCH_ITEMS; i++) {
-            const KeywordResult *r = &so->keyword->results[i];
-            tui_search_item(d, n, r->cmdline, relation_label(r->rel), r->short_desc);
-            items[n++] = (SearchItem){r->cmd_index, r->cmdline};
-        }
-    }
-    if (so->command && n < MAX_SEARCH_ITEMS) {
-        const CommandInfo *c = so->command;
-        tui_search_item(d, n, c->name, "명령어 이름", c->summary);
-        items[n++] = (SearchItem){(int)(c - db->cmds), c->name};
+    for (int i = 0; i < so->nmatch && n < MAX_SEARCH_ITEMS; i++) {
+        const SearchMatch *m = &so->matches[i];
+        tui_search_item(d, n, m->cmdline, m->name_match ? "명령어 이름" : relation_label(m->rel), m->summary);
+        items[n++] = (SearchItem){m->cmd_index, m->cmdline};
     }
     if (n == 0) {
         doc_add(d, ST_WARN, "검색 결과가 없습니다.");
@@ -1101,11 +1080,14 @@ void view_tui_help(Doc *d, const CommandDB *db)
     doc_add(d, ST_LABEL, "마우스");
     doc_add_bullet(d, ST_NORMAL, 2, "탭 클릭: 화면 이동 / 입력창 클릭: 입력 재개");
     doc_add_bullet(d, ST_NORMAL, 2, "검색 결과 클릭: 선택 / 더블클릭: 설명 읽기");
+    doc_add_bullet(d, ST_NORMAL, 2, "명령 목록: 전체 명령 보기 / 옵션 선택: 체크 후 값과 인자 수정");
     doc_add_bullet(d, ST_NORMAL, 2, "휠: 본문 스크롤 / 파일 변경은 확인 창에서 결정");
     doc_blank(d);
     doc_add(d, ST_LABEL, "키보드");
     doc_add_bullet(d, ST_NORMAL, 2, "Tab: 다음 화면 / Esc: 입력 끝 또는 찾기로");
     doc_add_bullet(d, ST_NORMAL, 2, "Enter: 검색, 명령 확인, 실행 / r: 명령 가져오기");
+    doc_add_bullet(d, ST_NORMAL, 2, "F2: 명령 목록 / 설명에서 F3: 옵션 선택");
+    doc_add_bullet(d, ST_NORMAL, 2, "옵션 창: Space 선택, v 값 수정, Tab 인자 수정, F10 명령 확인");
     doc_add_bullet(d, ST_NORMAL, 2, "방향키: 선택 또는 스크롤 / PgUp, PgDn: 한 페이지 이동");
     doc_add_bullet(d, ST_NORMAL, 2, "o: 자세히 읽기 / d: 연결 원리 상세 / n, p: 다른 명령 설명");
     doc_add_bullet(d, ST_NORMAL, 2, "Ctrl+U: 입력 지우기 / ?: 도움말 / q: 종료");

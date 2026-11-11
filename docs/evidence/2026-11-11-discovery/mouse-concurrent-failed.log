@@ -1,0 +1,50 @@
+python3 tests/mouse_check.py
+PASS minimal search input
+PASS mouse tab navigation while editing
+PASS mouse analyze and execute pipeline
+PASS literal command output is never treated as UI headings
+PASS wrapped search selection and double click
+PASS modal blocks background; cancel and confirm preserve files
+Traceback (most recent call last):
+  File "/src/tests/mouse_check.py", line 192, in <module>
+    run()
+  File "/src/tests/mouse_check.py", line 162, in run
+    t.open_help()
+  File "/src/tests/mouse_check.py", line 75, in open_help
+    self.expect('[x]')
+  File "/src/tests/mouse_check.py", line 39, in expect
+    assert text in self.text(), f'Missing {text!r}\n{self.text()}'
+           ^^^^^^^^^^^^^^^^^^^
+AssertionError: Missing '[x]'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+make: *** [Makefile:77: mouse-test] Error 1

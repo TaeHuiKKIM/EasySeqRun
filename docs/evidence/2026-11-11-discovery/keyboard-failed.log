@@ -1,0 +1,33 @@
+Traceback (most recent call last):
+  File "/src/tests/discovery_check.py", line 92, in <module>
+    for name in sys.argv[1:] or cases: cases[name]()
+                                       ^^^^^^^^^^^^^
+  File "/src/tests/discovery_check.py", line 85, in keyboard
+    t.tmux('send-keys','-t',t.name,'F10');t.expect('명령> head -n 3 input.txt')
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/src/tests/mouse_check.py", line 39, in expect
+    assert text in self.text(), f'Missing {text!r}\n{self.text()}'
+           ^^^^^^^^^^^^^^^^^^^
+AssertionError: Missing '명령> head -n 3 input.txt'
+  EasySeqRun | ESR 0.3  현재 디렉터리: /tmp/esr-discovery-keys-awlvzfa4
+    1 찾기            2 설명          > 3 구성/실행       4 연결 원리
+  4/4 [실행하기]를 누르고 결과를 확인하세요.                       건너뛰기
+  명령> head -n 3 fruits.txt
+   실행 판정: 가능 ─────────────────────── 1-14 / 19줄 (아래에 더 있음: PgDn)
+  실행할 명령                                                                 ▮
+    head -n 3 fruits.txt                                                      │
+                                                                              │
+  실행할 수 있습니다.                                                         │
+  명령 1개 / 파이프 0개                                                       │
+                                                                              │
+  명령을 나누어 보면                                                          │
+    head  [명령어]                                                            │
+      입력의 앞부분만 출력합니다. (기본 10줄)                                 │
+                                                                              │
+    -n  [옵션]                                                                │
+      앞에서부터 지정한 줄 수만큼 출력합니다. (값: 줄수)                      │
+                                                                              │
+    3  [옵션 값]                                                              │
+  ┌──────────────────┐ ┌────────────┐                             ┌────────┐
+  │    > 실행하기    │ │    수정    │                             │  종료  │
+  └──────────────────┘ └────────────┘                             └────────┘

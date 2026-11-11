@@ -11,6 +11,8 @@
 | 작은 확인 창의 q 종료와 보이지 않는 승인 차단 | [GUI 조사](../ui-gui-shell.md), [검증 로그](../ui-qa-2026-11-11/simple-mouse.log) | 자동 터미널 검증. 사용자 실제 환경은 구분 |
 | 버튼 색상 경계와 첫 사용 실제 조작 튜토리얼 | [기록](../changes/2026-11-11-tutorial-and-recording-rules.md), [로그](../ui-qa-2026-11-11/tutorial-mouse.log) | 완료 저장·재시작·실패 시 미완료 등 자동 검증 |
 | 실행과 예시의 정확성 검사 | [로그](../ui-qa-2026-11-11/tutorial-cli.log) | 해당 검증 버전의 실행 214/예시 15개 결과. 미래 버전 전체 보증 아님 |
+| 일부 글자 검색 → 전체 목록 → 옵션 체크 → 기존 분석/실행 | [변경 기록](../changes/2026-11-11-search-catalog-options.md), [builder.c](../../src/builder.c), [검증/캡처](../evidence/2026-11-11-discovery/README.md) | 사용자 요청, AI 구현/리뷰/자동 검증. 실제 사용자 사용성 수치/IME 검증 없음 |
+| 명령을 재구성할 때 옵션 순서로 의미가 바뀌는 문제 | [트러블슈팅](../troubleshooting/2026-11-11-builder-argument-order.md), [단위 검사](../../tests/feature_check.c) | 실패 재현 후 수정. 팀원 이해 확인은 별도 |
 
 ## 새 주장 추가 시 항목
 - 발표에 쓸 한 문장 / 해당 시연 커밋

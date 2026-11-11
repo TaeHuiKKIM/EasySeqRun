@@ -380,29 +380,61 @@ const char *relation_label(Relation rel)
     return "?";
 }
 
+static void search_add(SearchOutput *out, int index, const char *cmdline,
+                       const char *summary, Relation rel, int name_match)
+{
+    for (int i = 0; i < out->nmatch; i++)
+        if (strcmp(out->matches[i].cmdline, cmdline) == 0) return;
+    if (out->nmatch < MAX_SEARCH_MATCHES)
+        out->matches[out->nmatch++] = (SearchMatch){index, cmdline, summary, rel, name_match};
+}
+
+static int keyword_matches(const KeywordEntry *k, const char *query, int exact)
+{
+    char norm[128];
+    for (int a = -1; a < k->naliases; a++) {
+        normalize(a < 0 ? k->word : k->aliases[a], norm, sizeof norm);
+        if (exact ? strcmp(norm, query) == 0 : strstr(norm, query) != NULL) return 1;
+    }
+    return 0;
+}
+
 int cmddb_search(const CommandDB *db, const char *query, SearchOutput *out)
 {
     memset(out, 0, sizeof *out);
     normalize(query, out->query_norm, sizeof out->query_norm);
-    if (out->query_norm[0] == '\0')
-        return 0;
-
-    char norm[128];
-    for (int i = 0; i < db->nkws && !out->keyword; i++) {
-        const KeywordEntry *k = &db->kws[i];
-        normalize(k->word, norm, sizeof norm);
-        if (strcmp(norm, out->query_norm) == 0) {
-            out->keyword = k;
-            break;
+    if (!out->query_norm[0]) return 0;
+    for (int pass = 0; pass < 2; pass++) {
+        /* Exact keyword examples keep their established order. */
+        if (pass == 0) {
+            for (int i = 0; i < db->nkws; i++) {
+                const KeywordEntry *k = &db->kws[i];
+                if (!keyword_matches(k, out->query_norm, 1)) continue;
+                if (!out->keyword) out->keyword = k;
+                for (int r = 0; r < k->nresults; r++)
+                    search_add(out, k->results[r].cmd_index, k->results[r].cmdline,
+                               k->results[r].short_desc, k->results[r].rel, 0);
+            }
         }
-        for (int a = 0; a < k->naliases; a++) {
-            normalize(k->aliases[a], norm, sizeof norm);
-            if (strcmp(norm, out->query_norm) == 0) {
-                out->keyword = k;
-                break;
+        for (int i = 0; i < db->ncmds; i++) {
+            char norm[128];
+            const CommandInfo *c = &db->cmds[i];
+            normalize(c->name, norm, sizeof norm);
+            int exact = strcmp(norm, out->query_norm) == 0;
+            if (pass == 0 ? exact : (!exact && strstr(norm, out->query_norm))) {
+                if (exact) out->command = c;
+                search_add(out, i, c->name, c->summary, REL_DIRECT, 1);
+            }
+        }
+        if (pass == 1) {
+            for (int i = 0; i < db->nkws; i++) {
+                const KeywordEntry *k = &db->kws[i];
+                if (keyword_matches(k, out->query_norm, 1) || !keyword_matches(k, out->query_norm, 0)) continue;
+                for (int r = 0; r < k->nresults; r++)
+                    search_add(out, k->results[r].cmd_index, k->results[r].cmdline,
+                               k->results[r].short_desc, k->results[r].rel, 0);
             }
         }
     }
-    out->command = cmddb_find_command(db, out->query_norm);
-    return (out->keyword || out->command) ? 1 : 0;
+    return out->nmatch > 0;
 }

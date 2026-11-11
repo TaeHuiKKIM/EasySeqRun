@@ -19,7 +19,7 @@ typedef struct {
     const char *cmdline;    /* 입력창으로 가져갈 명령 줄 */
 } SearchItem;
 
-#define MAX_SEARCH_ITEMS (MAX_RESULTS + 1)
+#define MAX_SEARCH_ITEMS MAX_SEARCH_MATCHES
 
 /* 화면 모드: 표 대신 짧은 블록과 일관된 들여쓰기로 읽기 쉽게 표시한다. */
 void view_tui_home(Doc *d);

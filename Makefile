@@ -20,13 +20,13 @@ DATA_DIR := $(CURDIR)/data
 CPPFLAGS += $(NCURSES_CFLAGS) -DESR_DATA_DIR='"$(DATA_DIR)"'
 
 SRCS := src/main.c src/util.c src/doc.c src/cmddb.c src/policy.c \
-        src/parser.c src/runner.c src/view.c src/ui.c src/cli.c
+        src/builder.c src/parser.c src/runner.c src/view.c src/ui.c src/cli.c
 OBJS := $(SRCS:.c=.o)
 HDRS := $(wildcard src/*.h)
 
-HELPERS := tests/bin/esr_exit127 tests/bin/esr_bigboth
+HELPERS := tests/bin/esr_exit127 tests/bin/esr_bigboth tests/bin/esr_feature_check
 
-.PHONY: all clean lab run test tui-test mouse-test helpers
+.PHONY: all clean lab run test tui-test mouse-test feature-test helpers
 
 all: esr
 
@@ -56,9 +56,18 @@ run: esr
 	@test -d lab || $(MAKE) --no-print-directory lab
 	cd lab && LANG=$${LANG:-C.UTF-8} ../esr
 
-test: esr helpers
+test: esr helpers tests/bin/esr_feature_check
 	tests/run_tests.sh
 	tests/verify_examples.sh
+	tests/bin/esr_feature_check data/commands.txt
+
+tests/bin/esr_feature_check: tests/feature_check.c src/builder.c src/cmddb.c src/util.c $(HDRS)
+	@mkdir -p tests/bin
+	$(CC) $(WARN) $(CFLAGS) $(CPPFLAGS) -Isrc -o $@ tests/feature_check.c src/builder.c src/cmddb.c src/util.c
+
+feature-test: esr tests/bin/esr_feature_check
+	tests/bin/esr_feature_check data/commands.txt
+	python3 tests/discovery_check.py
 
 tui-test: esr
 	tests/tui_check.sh

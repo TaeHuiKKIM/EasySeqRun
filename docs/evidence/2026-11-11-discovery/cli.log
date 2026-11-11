@@ -1,0 +1,267 @@
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/main.c -o src/main.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/util.c -o src/util.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/doc.c -o src/doc.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/cmddb.c -o src/cmddb.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/policy.c -o src/policy.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/builder.c -o src/builder.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/parser.c -o src/parser.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/runner.c -o src/runner.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/view.c -o src/view.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/ui.c -o src/ui.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -c src/cli.c -o src/cli.o
+gcc -O2 -g -o esr src/main.o src/util.o src/doc.o src/cmddb.o src/policy.o src/builder.o src/parser.o src/runner.o src/view.o src/ui.o src/cli.o -lncursesw -ltinfo
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/src/data"' -Isrc -o tests/bin/esr_feature_check tests/feature_check.c src/builder.c src/cmddb.c src/util.c
+tests/run_tests.sh
+== A. 빌드 ==
+PASS  A1 make -B: 컴파일 경고 0개
+== B. 데이터 ==
+PASS  B1 데이터 읽기
+PASS  B2 허용 목록의 rm, vim 은 코드에서 막아 무시
+PASS  B3 폭이 애매한 기호 없음 (data, src)
+PASS  B4 UTF-8이 아닌 로케일은 거부
+== C. 한글 키워드 검색 ==
+PASS  C1 복사 -> cp 직접, mv 함께
+PASS  C2 공백 무시: 줄수 -> wc -l
+PASS  C3 등록 안 된 키워드: 결과 없음 + 키워드 목록
+PASS  C4 명령어 이름으로 검색
+PASS  C5 문장은 이해하지 않음 (결과 없음)
+PASS  C6 검색 키워드: grep + find 미등록 안내
+== D. 설명과 구성 분석 ==
+PASS  D1 wc 설명 + 고정 예시 구분
+PASS  D1b 예시 참고 문구 확인: 마지막 줄바꿈이 없으면 wc -l 은 2
+PASS  D1c 출력 끝에 줄바꿈이 없음을 표시
+PASS  D2 설명 화면에 실행 허용 여부 따로 표시
+PASS  D3 ls -ial -> -i, -a, -l
+PASS  D4 같은 -n, 명령마다 다른 뜻
+PASS  D5 미등록 옵션은 추측 안 함
+PASS  D6 미등록 명령
+PASS  D7 > 설명 + 실행 가능(확인 필요) 판정
+PASS  D7b --explain 은 output.txt 를 만들지 않음
+PASS  D8 < 설명 + 확인 없이 실행 가능
+PASS  D12 같은 -u, sort 와 다른 뜻 (uniq)
+PASS  D13 cut 값 옵션 두 개
+PASS  D14 출력 없는 고정 예시
+PASS  D15 리다이렉션 키워드 검색
+PASS  D9 설명 데이터 없음 + 실행 허용 (두 정책이 별개)
+PASS  D10 인자 역할 (grep 패턴/파일)
+PASS  D11 인자 역할 (cp 원본/대상)
+== E. 지원하지 않는 입력 거부 (실행 전 전체 검사) ==
+PASS  E 거부: cat 'input.txt'
+PASS  E 거부: cat "input.txt"
+PASS  E 거부: cat in\put.txt
+PASS  E 거부: ls *.txt
+PASS  E 거부: ls ?.txt
+PASS  E 거부: ls [ab].txt
+PASS  E 거부: cat $HOME
+PASS  E 거부: cat `ls`
+PASS  E 거부: cat $(ls)
+PASS  E 거부: ls ~
+PASS  E 거부: ls {a,b}
+PASS  E 거부: ls #x
+PASS  E 거부: ls !x
+PASS  E 거부: ls ; ls
+PASS  E 거부: ls && ls
+PASS  E 거부: ls || ls
+PASS  E 거부: ls &
+PASS  E 거부: ls | sort | head
+PASS  E 거부: ls > a.txt > b.txt
+PASS  E 거부: cat < input.txt < fruits.txt
+PASS  E 거부: ls > a.txt | wc -l
+PASS  E 거부: ls | wc -l < input.txt
+PASS  E 거부: sort fruits.txt > fruits.txt
+PASS  E 거부: cat fruits.txt >> fruits.txt
+PASS  E 거부: sort < fruits.txt > fruits.txt
+PASS  E 거부: ls > .
+PASS  E 거부: ls > /dev/zero
+PASS  E 거부: ls >
+PASS  E 거부: cat <
+PASS  E 거부: ls > *.txt
+PASS  E 거부: uniq dup.txt out.txt
+PASS  E 거부: pwd x
+PASS  E 거부: tail -f input.txt
+PASS  E 거부: ls 2> err.txt
+PASS  E 거부: ls |&  wc
+PASS  E 거부: vim input.txt
+PASS  E 거부: less input.txt
+PASS  E 거부: top
+PASS  E 거부: rm input.txt
+PASS  E 거부: find . -name x
+PASS  E 거부: sh -c ls
+PASS  E 거부: /bin/ls
+PASS  E 거부: ./esr
+PASS  E 거부: python3
+PASS  E 거부: ls |
+PASS  E 거부: | wc
+PASS  E 거부: head -n
+PASS  E 거부: ls --color
+PASS  E2 ; 가 섞이면 앞부분(mkdir)도 실행하지 않음
+PASS  E3 확인(--yes) 없이는 > 가 파일을 만들지 않음
+PASS  E3b sort fruits.txt > fruits.txt 는 --yes 여도 실행 안 함, 내용 그대로
+PASS  E3c uniq 두 번째 인자(출력 파일)를 만들지 않음
+PASS  E4 허용 목록에 rm이 있어도 실행 안 함
+PASS  E5 빈 입력
+PASS  E6 입력 길이 257바이트 초과
+PASS  E7 256바이트는 허용 (경계값)
+PASS  E8 단어 17개 초과
+PASS  E9 잘못된 UTF-8
+PASS  E10 제어 문자
+== F. 실행 엔진 ==
+PASS  F1 bash와 같은 출력: ls
+PASS  F1 bash와 같은 출력: ls -l
+PASS  F1 bash와 같은 출력: ls -a
+PASS  F1 bash와 같은 출력: ls -i
+PASS  F1 bash와 같은 출력: cat input.txt
+PASS  F1 bash와 같은 출력: cat -n fruits.txt
+PASS  F1 bash와 같은 출력: cat -E fruits.txt
+PASS  F1 bash와 같은 출력: wc input.txt
+PASS  F1 bash와 같은 출력: wc -m korean.txt
+PASS  F1 bash와 같은 출력: grep -n an fruits.txt
+PASS  F1 bash와 같은 출력: grep 바나나 korean.txt
+PASS  F1 bash와 같은 출력: sort fruits.txt
+PASS  F1 bash와 같은 출력: sort -n numbers.txt
+PASS  F1 bash와 같은 출력: sort -rn numbers.txt
+PASS  F1 bash와 같은 출력: head -n 3 input.txt
+PASS  F1 bash와 같은 출력: head -c 5 input.txt
+PASS  F1 bash와 같은 출력: head -1 input.txt
+PASS  F1 bash와 같은 출력: seq 1 20000
+PASS  F1 bash와 같은 출력: cat input.txt | wc -l
+PASS  F1 bash와 같은 출력: sort -n numbers.txt | head -n 3
+PASS  F1 bash와 같은 출력: cat korean.txt | sort
+PASS  F1 bash와 같은 출력: pwd
+PASS  F1 bash와 같은 출력: echo 안녕 리눅스
+PASS  F1 bash와 같은 출력: echo -n 끝
+PASS  F1 bash와 같은 출력: tail -n 2 fruits.txt
+PASS  F1 bash와 같은 출력: tail -n +2 numbers.txt
+PASS  F1 bash와 같은 출력: tail -c 4 fruits.txt
+PASS  F1 bash와 같은 출력: uniq dup.txt
+PASS  F1 bash와 같은 출력: uniq -c dup.txt
+PASS  F1 bash와 같은 출력: uniq -d dup.txt
+PASS  F1 bash와 같은 출력: sort dup.txt | uniq
+PASS  F1 bash와 같은 출력: sort dup.txt | uniq -c
+PASS  F1 bash와 같은 출력: cut -d , -f 2 scores.txt
+PASS  F1 bash와 같은 출력: cut -d , -f 1,2 scores.txt
+PASS  F1 bash와 같은 출력: cut -c 1-3 input.txt
+PASS  F1 bash와 같은 출력: wc -l < input.txt
+PASS  F1 bash와 같은 출력: cat < korean.txt
+PASS  F1 bash와 같은 출력: sort -n < numbers.txt | head -n 3
+PASS  F1 bash와 같은 출력: grep -c a < fruits.txt
+PASS  F1b bash와 같은 마지막 종료 코드(1): cat < nofile.txt
+PASS  F1b bash와 같은 마지막 종료 코드(1): grep zzz < fruits.txt
+PASS  F1b bash와 같은 마지막 종료 코드(0): cat nofile.txt | wc -l
+PASS  F2 cat input.txt | wc -l = 6, 두 자식 모두 종료 코드 0
+PASS  F2b 종료 상태 2개 확인
+PASS  F3 없는 파일: 원래 오류 + 각자 종료 상태 + 안내
+PASS  F3b bash PIPESTATUS(1 0)와 같은 결과
+PASS  F3c ls 오류 문구에서 파일 이름 추출
+PASS  F4 grep 종료 코드 1의 뜻 (오류 아님)
+PASS  F5 큰 출력(seq 1 100000)에서 멈추지 않음
+      (걸린 시간 약 0초)
+PASS  F5b seq 1 100000 | wc -l = 100000
+PASS  F6 표준 오류를 먼저 200000바이트 써도 교착 없음 (poll)
+PASS  F6b esr_bigboth | wc -c = 200000
+PASS  F7 yes | head -1: head 0, yes는 SIGPIPE (정상적인 파이프 동작으로 안내)
+PASS  F7c seq 1 1000000 | head -n 1 (기본 허용 목록)
+PASS  F8 시간 제한: yes 단독 -> SIGKILL 후 회수
+PASS  F8b 2초 제한이 실제로 지켜짐 (2초)
+PASS  F8c 시간 제한: 파이프의 두 자식 모두 강제 종료 후 회수
+PASS  F9 exec 실패를 실제로 확인 (보고 통로)
+PASS  F9b 명령 자체가 127로 끝난 경우와 구별
+PASS  F9c 앞 명령 exec 실패여도 뒤 명령은 실행 (bash와 같음)
+PASS  F10 200회 반복 후 fd(3->3)와 자식 정리: cat input.txt | wc -l
+PASS  F10 200회 반복 후 fd(3->3)와 자식 정리: cat nofile.txt | wc -l
+PASS  F10 200회 반복 후 fd(3->3)와 자식 정리: ls
+PASS  F10 200회 반복 후 fd(3->3)와 자식 정리: grep zzz fruits.txt
+PASS  F10b exec 실패 100회 반복 후 정리
+PASS  F11 자식이 물려받은 fd는 0,1,2 뿐 (3은 ls가 연 디렉터리)
+PASS  F11b 첫 명령의 표준 입력은 /dev/null
+PASS  F11c 둘째 명령의 표준 입력은 파이프
+PASS  F12 cp는 확인 없이 실행하지 않음
+PASS  F12b 확인 전에는 파일이 생기지 않음
+PASS  F12c --yes 확인 후 복사됨
+PASS  F12d 대상이 이미 있으면 현재 상태를 보여 줌
+PASS  F12e mv 실행
+PASS  F12f mkdir 실행
+PASS  F12g mkdir 이미 있음 -> 안내
+PASS  F12h 디렉터리 복사에 -r 필요 안내
+PASS  F13 파일 인자 없으면 /dev/null을 읽는다고 안내
+PASS  F13b 인자 없는 cat 이 입력을 기다리지 않고 끝남
+PASS  F14 고정 예시 아님 표시
+== H. 리다이렉션 실행 (<, >, >>) ==
+PASS  H1 > : 확인 창, 확인 전에는 파일 없음
+PASS  H1b > 실행: 파일 내용이 bash 결과와 같음, 화면에는 출력 안 함
+PASS  H2 > 대상이 있으면 현재 크기와 덮어쓰기 경고
+PASS  H2b 확인하지 않으면(--yes 없음) 기존 파일 그대로
+PASS  H2c --yes 후 덮어씀
+PASS  H3 >> 두 번: 기존 내용 + 두 줄 (bash와 같음)
+PASS  H3b >> 확인 창: 덧붙이기 안내
+PASS  H3c >> 대상이 없으면 새로 만듦
+PASS  H4 < 와 > 와 파이프를 함께: bash와 같은 파일
+PASS  H5 cat input.txt | wc -l > h_count.txt = 6
+PASS  H6 < 파일이 없음: 자식이 open 실패 보고, 종료 코드 1, 안내
+PASS  H7 > 경로의 디렉터리가 없음: open 실패 보고
+PASS  H7b 앞 명령의 < 가 실패해도 뒤 명령은 실행 (bash와 같음)
+PASS  H8 심볼릭 링크 대상 거부, 원본 그대로
+PASS  H9 < 를 쓰면 자식의 0번이 /dev/null 대신 그 파일
+PASS  H9b > 를 써도 자식에 남는 fd는 0,1,2 뿐 (직접 연 fd를 닫음)
+PASS  H9c > 를 쓰면 자식의 1번이 그 파일
+PASS  H10 > /dev/null 은 허용
+PASS  H11 >> 100회 반복: 100줄, fd(3->3), 자식 정리
+PASS  H11b < 실패 100회 반복 후 정리
+PASS  H12 > 로 보내는 끝나지 않는 명령도 시간 제한 후 회수
+PASS  H13 touch 는 확인 없이 실행 안 함
+PASS  H13b --yes 후 0바이트 파일 생성
+PASS  H14 cp 와 > 둘 다 확인 창에 표시
+PASS  H15 ulimit -n 8 + 리다이렉션: 멈춤/누수 없음 [pipe() 실패 (exec 보고 통로),]
+PASS  H15 ulimit -n 10 + 리다이렉션: 멈춤/누수 없음 [종료 코드 0 (성공),]
+PASS  H15 ulimit -n 11 + 리다이렉션: 멈춤/누수 없음 [종료 코드 0 (성공),]
+PASS  H15 ulimit -n 12 + 리다이렉션: 멈춤/누수 없음 [종료 코드 0 (성공),]
+PASS  H15 ulimit -n 13 + 리다이렉션: 멈춤/누수 없음 [종료 코드 0 (성공),]
+== G. 실패 경로 (자원 제한으로 pipe/fork 실패 만들기) ==
+PASS  G1 ulimit -n 4: rc=4, 멈춤/누수 없음 [pipe() 실패 (결과 수집 통로),]
+PASS  G1 ulimit -n 5: rc=4, 멈춤/누수 없음 [pipe() 실패 (오류 통로),]
+PASS  G1 ulimit -n 6: rc=4, 멈춤/누수 없음 [pipe() 실패 (오류 통로),]
+PASS  G1 ulimit -n 7: rc=4, 멈춤/누수 없음 [pipe() 실패 (오류 통로),]
+PASS  G1 ulimit -n 8: rc=4, 멈춤/누수 없음 [pipe() 실패 (오류 통로),]
+PASS  G1 ulimit -n 9: rc=4, 멈춤/누수 없음 [pipe() 실패 (명령 연결 파이프),]
+PASS  G1 ulimit -n 10: rc=4, 멈춤/누수 없음 [pipe() 실패 (명령 연결 파이프),]
+PASS  G1 ulimit -n 11: rc=4, 멈춤/누수 없음 [pipe() 실패 (exec 보고 통로),]
+PASS  G1 ulimit -n 12: rc=4, 멈춤/누수 없음 [pipe() 실패 (exec 보고 통로),]
+PASS  G1 ulimit -n 13: rc=0, 멈춤/누수 없음 [종료 코드 0 (성공),]
+PASS  G1 ulimit -n 14: rc=0, 멈춤/누수 없음 [종료 코드 0 (성공),]
+PASS  G1 ulimit -n 16: rc=0, 멈춤/누수 없음 [종료 코드 0 (성공),]
+PASS  G1b '결과 수집 통로' pipe() 실패 경로를 실제로 지남
+PASS  G1b '오류 통로' pipe() 실패 경로를 실제로 지남
+PASS  G1b '명령 연결 파이프' pipe() 실패 경로를 실제로 지남
+PASS  G1b 'exec 보고 통로' pipe() 실패 경로를 실제로 지남
+PASS  G2 프로세스 수 제한 1: fork 실패 보고, 자식 정리
+PASS  G2 프로세스 수 제한 2: fork 실패 보고, 자식 정리 (첫 자식은 SIGKILL 후 회수)
+
+결과: PASS 214, FAIL 0, SKIP 0
+tests/verify_examples.sh
+PASS  ls: ls -a
+PASS  cat: cat fruits.txt
+PASS  wc: wc -l fruits.txt
+PASS  grep: grep an fruits.txt
+PASS  sort: sort fruits.txt
+PASS  head: head -n 2 fruits.txt
+PASS  cp: cp -v fruits.txt backup.txt
+PASS  mv: mv -v memo.txt memo_old.txt
+PASS  mkdir: mkdir -v newdir
+PASS  seq: seq 3
+SKIP  pwd (고정 예시 없음)
+PASS  echo: echo 안녕 리눅스
+PASS  tail: tail -n 2 fruits.txt
+PASS  uniq: uniq dup.txt
+PASS  cut: cut -d , -f 1 scores.txt
+PASS  touch: touch new.txt
+
+고정 예시 검증: PASS 15, FAIL 0
+tests/bin/esr_feature_check data/commands.txt
+PASS partial Korean search and exact-match ordering
+PASS aliases, duplicate suppression, empty and unknown queries
+PASS short clusters, UTF-8 operands, unknown option rejection
+PASS attached values and missing/multiword value rejection
+PASS builder cannot introduce pipes/redirections/control characters
+PASS byte and word count limits without truncating commands
+PASS multiple value options preserve argument order
+PASS option ordering and echo suffix operands retain their meaning
