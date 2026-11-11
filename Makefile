@@ -26,7 +26,7 @@ HDRS := $(wildcard src/*.h)
 
 HELPERS := tests/bin/esr_exit127 tests/bin/esr_bigboth
 
-.PHONY: all clean lab run test tui-test helpers
+.PHONY: all clean lab run test tui-test mouse-test helpers
 
 all: esr
 
@@ -62,6 +62,10 @@ test: esr helpers
 
 tui-test: esr
 	tests/tui_check.sh
+
+# Optional real-terminal mouse integration (tmux and python3)
+mouse-test: esr
+	python3 tests/mouse_check.py
 
 clean:
 	rm -f esr $(OBJS) $(HELPERS)

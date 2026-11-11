@@ -59,7 +59,7 @@ start_session() {   # $1 = 끝난 뒤 남길 파일 접두사
 
 echo "== 화면 모드 (tmux 100x30) =="
 start_session normal
-check "T1 시작 화면" "검색어>" "1 찾기" "등록된 키워드"
+check "T1 시작 화면" "검색어>" "1 찾기" "바로 시작하기"
 
 text "복사"; keys Enter
 check "T2 한글 검색어 입력과 결과" "cp -v fruits.txt backup.txt" "함께 알아볼 명령" "원본은 그대로 남음"
@@ -79,7 +79,7 @@ keys e; keys C-u; text "cat input.txt | wc -l"; keys Enter
 check "T7 분석: 실행 가능" "실행 판정: 가능" "파이프"
 keys Enter
 check "T8 실행: 결과와 종료 상태" "[실행 결과]" "종료 코드 0 (성공)"
-keys Home
+keys o; keys Home
 screen_text | grep -q "명령: cat input.txt | wc -l" && pass "T8b 위로 스크롤하면 구성 설명" || fail "T8b"
 keys End
 check "T8c 출력 6" "      6"
@@ -93,12 +93,14 @@ CH=$(ps -o pid= --ppid "$PID" | wc -l)
 [ "$FD1" == "$FD2" ] && [ "$CH" -eq 0 ] && pass "T9 5번 더 실행 후 ESR의 fd($FD1->$FD2), 남은 자식 $CH개" \
     || fail "T9 정리" "fd $FD1->$FD2, 자식 $CH"
 
-keys 4
+keys 4; keys d
 check "T10 연결 원리 화면: 이번 명령 기준 그림" "자식 1: cat input.txt" "[ 파이프: 명령 연결 통로 ]" "자식 2: wc -l"
 keys NPage
 check "T10a 아래로 넘기면 실행 기록" "[실행 기록]" "fork() 반환값으로 받은 자식 PID"
-keys d; keys End
-check "T10b d -> 일반 원리 상세" "[일반 원리]" "waitpid"
+keys d; keys d; keys End
+check "T10b 상세 마지막 함수" "waitpid"
+keys PPage
+check "T10c 일반 원리 구분" "[일반 원리]"
 
 keys 3; keys e; keys C-u; text "grep 바나나 korean.txt"; keys Enter; keys Enter; keys End
 check "T11 한글 인자 실행과 한글 출력" "      바나나"
@@ -127,7 +129,7 @@ check "T20e y 로 실행: 출력은 파일로" "출력은 파일로 갔으므로
 [ "$(cat "$WORK/memo.txt")" == "$(cd "$WORK" && sort fruits.txt)" ] && pass "T20f memo.txt 가 sort 결과로 바뀜" || fail "T20f"
 keys 4
 check "T20g 연결 원리: 마지막에 파일" "[ 파일 memo.txt ]"
-keys 3; keys e; keys C-u; text "wc -l < input.txt"; keys Enter; keys Enter; keys End
+keys 3; keys e; keys C-u; text "wc -l < input.txt"; keys Enter; keys Enter; keys o; keys End
 check "T21 < 실행 (확인 창 없이)" "input.txt 파일 (< 리다이렉션)" "      6"
 
 tmux resize-window -t "$S" -x 60 -y 20; sleep 0.6

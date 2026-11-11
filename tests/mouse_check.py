@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Real ncursesw terminal integration: Ubuntu packages tmux and python3.
+Run after make: python3 tests/mouse_check.py. No network or user files are used.
+"""
+import os
+import pathlib
+import subprocess
+import tempfile
+import time
+import unicodedata
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+def width(s):
+    return sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in 'WF' else 1 for c in s)
+
+class Terminal:
+    """Use tmux's actual terminal grid for reliable Korean wide-cell captures."""
+    def __init__(self, cwd, cols=100, rows=30):
+        self.name = 'esr_mouse_' + str(os.getpid())
+        self.cwd = pathlib.Path(cwd)
+        self.tmux('new-session', '-d', '-s', self.name, '-x', str(cols), '-y', str(rows),
+            f"cd '{cwd}' && export LC_ALL=C.UTF-8 TERM=xterm-256color; stty -g > before; '{ROOT}/esr'; echo $? > exit; stty -g > after; sleep 60")
+        self.drain()
+    def tmux(self, *args):
+        return subprocess.check_output(['tmux', *args], text=True)
+    def drain(self):
+        time.sleep(.25)
+    def send(self, text):
+        self.tmux('send-keys', '-t', self.name, '-l', text)
+        self.drain()
+    def text(self):
+        return self.tmux('capture-pane', '-p', '-t', self.name)
+    def expect(self, text):
+        end = time.monotonic() + 5
+        while text not in self.text() and time.monotonic() < end:
+            self.drain()
+        assert text in self.text(), f'Missing {text!r}\n{self.text()}'
+    def locate(self, text):
+        for y, row in enumerate(self.text().splitlines()):
+            if text in row:
+                return width(row[:row.index(text)]), y
+        raise AssertionError(f'No clickable text {text!r}\n{self.text()}')
+    def mouse(self, x, y, button=0, double=False):
+        seq = f'\x1b[<{button};{x+1};{y+1}M'
+        if button < 64:
+            seq += f'\x1b[<{button};{x+1};{y+1}m'
+        self.tmux('send-keys', '-t', self.name, '-l', seq * (2 if double else 1))
+        time.sleep(.3)
+        self.drain()
+    def click(self, text, double=False):
+        if text.startswith('[ ') and text.endswith(' ]'):
+            # Real framed action labels have no decorative brackets.
+            # Home shortcuts retain their literal brackets.
+            if text not in self.text():
+                label = text[2:-2]
+                rows = self.text().splitlines()
+                found = [(width(row[:row.index(label)]), y) for y, row in enumerate(rows)
+                         if y == len(rows) - 4 and label in row]
+                if found:
+                    x, y = found[-1]
+                else:
+                    x, y = self.locate(label)
+            else:
+                x, y = self.locate(text)
+        else:
+            x, y = self.locate(text)
+        self.mouse(x, y, double=double)
+    def snapshot(self, name):
+        dest = ROOT / 'tests' / 'out' / 'mouse'
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / (name + '.txt')).write_text(self.text(), encoding='utf-8')
+        (dest / (name + '.ansi')).write_text(self.tmux('capture-pane', '-p', '-e', '-t', self.name), encoding='utf-8')
+    def resize(self, cols, rows):
+        self.tmux('resize-window', '-t', self.name, '-x', str(cols), '-y', str(rows))
+        self.drain()
+    def wait_exit(self):
+        end = time.monotonic() + 5
+        while not (self.cwd / 'after').exists() and time.monotonic() < end:
+            self.drain()
+        assert (self.cwd / 'exit').read_text().strip() == '0'
+        assert (self.cwd / 'before').read_text() == (self.cwd / 'after').read_text(), 'Terminal settings were not restored'
+    def close(self):
+        subprocess.run(['tmux', 'kill-session', '-t', self.name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+def run():
+    with tempfile.TemporaryDirectory(prefix='esr-mouse-') as work:
+        pathlib.Path(work, 'input.txt').write_text('apple\nbanana\ncarrot\n')
+        pathlib.Path(work, 'literal.txt').write_text('종료 상태 (waitpid\n(덧붙일 안내 없음)\n[4 연결 원리] 화면에서\nOUTPUT_SENTINEL\n')
+        t = Terminal(work)
+        try:
+            t.expect('검색어>')
+            t.snapshot('home-100x30')
+            t.click('[ 줄 수 ]')
+            t.expect('검색 결과: 줄 수')
+            print('PASS quick-start keyword click')
+            t.click('3 구성/실행')
+            t.expect('명령>')
+            print('PASS mouse tab navigation while editing')
+            t.send('cat input.txt | wc -l')
+            t.click('[ 명령 확인 ]')
+            t.expect('실행 판정: 가능')
+            t.click('[ 실행하기 ]')
+            t.expect('[실행 결과]')
+            t.expect('종료 코드 0 (성공)')
+            t.snapshot('run-100x30')
+            print('PASS mouse analyze and execute pipeline')
+            t.click('명령>')
+            t.send('\x15cat literal.txt')
+            t.click('[ 명령 확인 ]')
+            t.click('[ 실행하기 ]')
+            t.expect('종료 상태 (waitpid')
+            t.expect('(덧붙일 안내 없음)')
+            t.expect('[4 연결 원리] 화면에서')
+            t.expect('OUTPUT_SENTINEL')
+            print('PASS literal command output is never treated as UI headings')
+            t.click('1 찾기')
+            t.click('검색어>')
+            t.send('\x15복사')
+            t.click('[ 검색 ]')
+            t.expect('미리 보기: cp')
+            t.snapshot('search-100x30')
+            t.click('mv -v memo.txt memo_old.txt')
+            t.expect('미리 보기: mv')
+            t.click('cp -v fruits.txt backup.txt', double=True)
+            t.expect('명령어 cp')
+            t.snapshot('detail-brief-100x30')
+            t.click('[ 이 명령 가져오기 ]')
+            t.expect('명령> cp -v fruits.txt backup.txt')
+            print('PASS wrapped search selection and double click')
+            # Replace example with a fixture that exists; preserve confirm path.
+            t.click('명령>')
+            t.send('\x15cp input.txt copy.txt')
+            t.click('[ 명령 확인 ]')
+            t.click('[ 실행하기 ]')
+            t.expect('실행할까요?')
+            t.click('1 찾기')  # modal must prevent tab navigation
+            t.expect('실행할까요?')
+            t.click('[ 취소 ]')
+            t.expect('실행을 취소했습니다')
+            assert not pathlib.Path(work, 'copy.txt').exists()
+            t.click('[ 실행하기 ]')
+            t.click('[ 실행하기 ]')
+            t.expect('실행을 마쳤습니다')
+            assert pathlib.Path(work, 'copy.txt').read_text() == 'apple\nbanana\ncarrot\n'
+            print('PASS modal blocks background; cancel and confirm preserve files')
+            t.click('2 설명')
+            t.click('[ 자세히 읽기 ]')
+            before = t.text()
+            t.mouse(30, 15, button=65)
+            assert before != t.text(), 'Wheel down did not scroll detail'
+            t.snapshot('detail-100x30')
+            t.click('[ 도움말 ]')
+            t.expect('도움말')
+            t.mouse(30, 15, button=65)
+            t.click('[ 닫기 ]')
+            print('PASS detail and help wheel scrolling')
+            # Real terminal resize, narrow wrapping and mouse result hit testing.
+            t.resize(80, 24)
+            t.drain()
+            t.click('1 찾기')
+            t.click('검색어>')
+            t.send('\x15복사\r')
+            t.expect('미리 보기: cp')
+            t.mouse(30, 10, button=65)
+            t.click('[ 설명 읽기 ]')
+            t.expect('명령어 cp')
+            t.snapshot('detail-80x24')
+            print('PASS 80x24 resize and search wheel action')
+            t.resize(60, 15)
+            t.drain()
+            t.expect('터미널이 작습니다')
+            t.mouse(3, 2)
+            t.resize(100, 30)
+            t.drain()
+            t.click('[ 종료 ]')
+            t.wait_exit()
+            print('PASS small terminal recovery and mouse quit')
+        finally:
+            t.close()
+
+if __name__ == '__main__':
+    run()

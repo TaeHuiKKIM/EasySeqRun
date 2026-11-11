@@ -889,3 +889,262 @@ void view_help(Doc *d)
     doc_add_bullet(d, ST_NORMAL, 2, "실행 시간 제한을 넘으면 ESR이 명령을 강제로 끝냅니다. (기본 10초)");
     doc_add_bullet(d, ST_NORMAL, 2, "실행 중에는 키 입력을 받지 않습니다. (실행 취소 키는 확장 기능)");
 }
+
+/* ================= 화면 모드의 간결한 읽기 화면 ================= */
+/* CLI 문구와 원본 상세 문서는 유지한다. UI의 자세히 보기에서 원문을 연다. */
+
+void view_tui_home(Doc *d)
+{
+    static const char *quick[] = { "복사", "줄 수", "내용 보기", "정렬" };
+    static const char *meaning[] = {
+        "파일을 복사하고 싶어요", "파일이 몇 줄인지 알고 싶어요",
+        "파일 내용을 보고 싶어요", "내용을 순서대로 정리하고 싶어요"
+    };
+    doc_clear(d);
+    doc_add(d, ST_TITLE, "어떤 작업을 하고 싶으세요?");
+    doc_add(d, ST_NORMAL, "검색창에 한글이나 명령어를 입력하세요. 예: 복사, 줄 수, ls");
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "바로 시작하기  |  아래 항목을 클릭하세요");
+    for (int i = 0; i < 4; i++) {
+        doc_add_ind(d, ST_CODE, 2, "[ %s ]  %s", quick[i], meaning[i]);
+        doc_mark_last_selectable(d, i);
+        doc_blank(d);
+    }
+    doc_add(d, ST_LABEL, "사용 순서");
+    doc_add_ind(d, ST_NORMAL, 2, "1. 검색하기   2. 설명 읽기   3. 명령 확인 후 실행하기");
+    doc_blank(d);
+    doc_add(d, ST_DIM, "등록된 키워드만 검색합니다. 더 많은 키워드는 [도움말]에서 확인하세요.");
+}
+
+static void tui_search_item(Doc *d, int id, const char *cmd, const char *rel,
+                             const char *summary)
+{
+    doc_add_ind(d, ST_CODE, 2, "%s", cmd);
+    doc_mark_last_selectable(d, id);
+    doc_add_ind(d, ST_NORMAL, 4, "%s | %s", rel, summary);
+    doc_mark_last_selectable(d, id);
+    doc_blank(d);
+}
+
+int view_tui_search(Doc *d, const CommandDB *db, const SearchOutput *so,
+                    const char *query, SearchItem *items, int selected)
+{
+    doc_clear(d);
+    int n = 0;
+    doc_add(d, ST_TITLE, "검색 결과: %s", query);
+    if (so->keyword) {
+        for (int i = 0; i < so->keyword->nresults && n < MAX_SEARCH_ITEMS; i++) {
+            const KeywordResult *r = &so->keyword->results[i];
+            tui_search_item(d, n, r->cmdline, relation_label(r->rel), r->short_desc);
+            items[n++] = (SearchItem){r->cmd_index, r->cmdline};
+        }
+    }
+    if (so->command && n < MAX_SEARCH_ITEMS) {
+        const CommandInfo *c = so->command;
+        tui_search_item(d, n, c->name, "명령어 이름", c->summary);
+        items[n++] = (SearchItem){(int)(c - db->cmds), c->name};
+    }
+    if (n == 0) {
+        doc_add(d, ST_WARN, "검색 결과가 없습니다.");
+        doc_blank(d);
+        doc_add(d, ST_NORMAL, "등록된 키워드나 명령어 이름으로 다시 검색해 보세요.");
+        list_registered_keywords(d, db);
+        return 0;
+    }
+    if (selected >= 0 && selected < n) {
+        const CommandInfo *c = &db->cmds[items[selected].cmd_index];
+        doc_add(d, ST_LABEL, "미리 보기: %s", c->name);
+        doc_add_ind(d, ST_NORMAL, 2, "%s", c->summary);
+        doc_blank(d);
+        doc_add_ind(d, ST_CODE, 2, "%s", items[selected].cmdline);
+    }
+    if (so->keyword && so->keyword->note) {
+        doc_blank(d);
+        doc_add_bullet(d, ST_WARN, 0, "%s", so->keyword->note);
+    }
+    doc_blank(d);
+    doc_add(d, ST_DIM, "%d개를 찾았습니다. 클릭으로 선택하고 [설명 읽기]를 누르세요.", n);
+    return n;
+}
+
+void view_tui_command(Doc *d, const CommandDB *db, int cmd_index, const AllowList *al)
+{
+    const CommandInfo *c = &db->cmds[cmd_index];
+    doc_clear(d);
+    doc_add(d, ST_TITLE, "명령어 %s", c->name);
+    doc_add_ind(d, ST_NORMAL, 2, "%s", c->summary);
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "사용법");
+    doc_add_ind(d, ST_CODE, 2, "%s", c->usage);
+    const AllowEntry *e;
+    const char *why;
+    PolicyVerdict pv = policy_check(al, c->name, &e, &why);
+    doc_add_ind(d, pv == POL_ALLOWED ? ST_OK : ST_BAD, 2, "실행 허용: %s",
+                pv == POL_ALLOWED ? (e->kind == RUN_CONFIRM ? "파일 변경 전 확인 필요" : "가능") : why);
+    if (c->has_example) {
+        const ExampleInfo *x = &c->ex;
+        doc_blank(d);
+        doc_add(d, ST_STATIC, "[고정 예시] 이렇게 사용해 보세요");
+        doc_add_ind(d, ST_CODE, 2, "%s", x->cmd);
+        doc_add(d, ST_DIM, "예상 결과입니다. 실제 실행 결과와 구분하세요.");
+        if (x->file) {
+            doc_add_ind(d, ST_LABEL, 2, "입력 파일: %s", x->file);
+            for (int i = 0; i < x->nin; i++)
+                doc_add_ind(d, ST_CODE, 4, "%s", x->in[i]);
+        }
+        doc_add_ind(d, ST_LABEL, 2, "예상 출력");
+        if (x->no_output) doc_add_ind(d, ST_DIM, 4, "(출력 없음)");
+        for (int i = 0; i < x->nout; i++)
+            doc_add_ind(d, ST_CODE, 4, "%s", x->out[i]);
+    }
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "다음 단계");
+    doc_add_ind(d, ST_NORMAL, 2, "[이 명령 가져오기]를 누르면 실행 전에 명령을 확인할 수 있습니다.");
+    doc_add_ind(d, ST_DIM, 2, "전체 옵션과 주의사항은 [자세히 읽기]에서 확인하세요.");
+}
+
+void view_tui_analysis(Doc *d, const Analysis *a)
+{
+    doc_clear(d);
+    doc_add(d, ST_TITLE, "실행할 명령");
+    doc_add_ind(d, ST_CODE, 2, "%s", a->input);
+    doc_blank(d);
+    if (a->fatal) doc_add(d, ST_BAD, "%s", a->fatal_msg);
+    if (a->can_run) {
+        doc_add(d, a->needs_confirm ? ST_WARN : ST_OK, "%s",
+                a->needs_confirm ? "실행할 수 있습니다. 파일 변경 전에 다시 확인합니다." : "실행할 수 있습니다.");
+        doc_add(d, ST_DIM, "명령 %d개 / 파이프 %d개", a->nsegs, a->npipes);
+    } else {
+        doc_add(d, ST_BAD, "이 명령은 실행할 수 없습니다.");
+        for (int i = 0; i < a->nreasons; i++)
+            doc_add_bullet(d, ST_BAD, 2, "%s", a->reasons[i]);
+    }
+    for (int i = 0; i < a->nnotes; i++)
+        doc_add_bullet(d, ST_WARN, 2, "%s", a->notes[i]);
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "명령을 나누어 보면");
+    for (int i = 0; i < a->nparts; i++) {
+        const ExplainPart *p = &a->parts[i];
+        doc_add_ind(d, ST_CODE, 2, "%s  [%s]", p->text, p->kind_label);
+        doc_add_ind(d, status_style(p->status), 4, "%s%s", status_word(p->status), p->meaning);
+        doc_blank(d);
+    }
+    if (a->parts_truncated) doc_add(d, ST_DIM, "일부 설명을 생략했습니다.");
+}
+
+void view_tui_result(Doc *d, const CommandDB *db, const Analysis *a,
+                     const RunResult *r, const char *cwd)
+{
+    /* 출력, 오류, 종료 상태와 쉬운 안내는 원본 결과를 그대로 사용한다.
+     * 긴 실행 메타데이터만 상세 화면으로 옮긴다. */
+    Doc full;
+    doc_init(&full);
+    view_result(&full, db, a, r, cwd);
+    if (d->n > 0) doc_blank(d);
+    doc_set_anchor(d);
+    doc_add(d, ST_REAL, "[실행 결과]");
+    doc_add(d, ST_DIM, "실제로 실행해서 받은 결과입니다. 휠로 아래 내용을 볼 수 있습니다.");
+    for (int i = 0; i < r->ncmds; i++) {
+        char st[512];
+        describe_status(&r->proc[i], seg_info(db, a, i), i, r, st, sizeof st);
+        doc_add_ind(d, proc_failed(&r->proc[i]) ? ST_WARN : ST_OK, 2,
+                    "%s: %s", a->segs[i].name, st);
+    }
+    int keep = 0;
+    for (int i = 0; i < full.n; i++) {
+        const DocLine *line = &full.lines[i];
+        if (line->style == ST_LABEL && strncmp(line->text, "  표준 출력", strlen("  표준 출력")) == 0) keep = 1;
+        if (line->style == ST_LABEL && strcmp(line->text, "  종료 상태 (waitpid로 확인)") == 0) keep = 0;
+        if (line->style == ST_LABEL && strcmp(line->text, "  안내") == 0) {
+            keep = i + 1 < full.n && !strstr(full.lines[i + 1].text, "(덧붙일 안내 없음)");
+        }
+        if (line->style == ST_LABEL && strncmp(line->text, "  표준 오류 (", strlen("  표준 오류 (")) == 0 && i + 1 < full.n &&
+            strcmp(full.lines[i + 1].text, "      (없음)") == 0) {
+            i++;
+            continue;
+        }
+        if (line->style == ST_DIM && (strstr(line->text, "(덧붙일 안내 없음)") ||
+            strstr(line->text, "[4 연결 원리] 화면에서"))) continue;
+        if (keep) {
+            doc_add(d, line->style, "%s", line->text);
+            d->lines[d->n - 1].cont_indent = line->cont_indent;
+        }
+    }
+    if (r->setup_failed) doc_add(d, ST_BAD, "실행 준비 오류: %s", r->setup_error);
+    doc_free(&full);
+}
+
+void view_tui_flow(Doc *d, const Analysis *a)
+{
+    doc_clear(d);
+    doc_add(d, ST_TITLE, "데이터는 어디로 이동할까요?");
+    doc_blank(d);
+    if (!a || a->fatal || a->nsegs == 0) {
+        doc_add(d, ST_NORMAL, "먼저 [3 구성/실행]에서 명령을 확인하세요.");
+        doc_add(d, ST_DIM, "예: cat input.txt | wc -l");
+        return;
+    }
+    if (!a->can_run) {
+        doc_add(d, ST_WARN, "이 명령은 실행할 수 없습니다. 아래 내용은 구성 설명입니다.");
+        doc_blank(d);
+    }
+    for (int i = 0; i < a->nsegs; i++) {
+        if (a->segs[i].op_after != TK_NONE && a->segs[i].op_after != TK_PIPE) {
+            doc_add(d, ST_WARN, "파이프 이외의 연결은 그림으로 표시하지 않습니다.");
+            return;
+        }
+    }
+    doc_add(d, ST_LABEL, "입력한 명령");
+    doc_add_ind(d, ST_CODE, 2, "%s", a->input);
+    doc_blank(d);
+    if (a->has_in_redir) {
+        doc_add_ind(d, ST_CODE, 2, "[ 파일 %s ]", a->in_target);
+        doc_add_ind(d, ST_DIM, 4, "| 파일 내용을 첫 명령에 전달");
+        doc_add_ind(d, ST_DIM, 4, "v");
+    }
+    for (int i = 0; i < a->nsegs; i++) {
+        if (i > 0) {
+            doc_add_ind(d, ST_DIM, 4, "| 앞 명령의 출력을 다음 명령에 전달");
+            doc_add_ind(d, ST_CODE, 4, "[ 파이프: 명령 연결 통로 ]");
+            doc_add_ind(d, ST_DIM, 4, "v");
+        }
+        doc_add_ind(d, ST_CODE, 2, "[ 자식 %d: %s ]", i + 1, a->segs[i].display);
+    }
+    doc_add_ind(d, ST_DIM, 4, "| 최종 결과");
+    doc_add_ind(d, ST_DIM, 4, "v");
+    if (a->has_out_redir) doc_add_ind(d, ST_CODE, 2, "[ 파일 %s ]", a->out_target);
+    else doc_add_ind(d, ST_CODE, 2, "[ EasySeqRun 화면 ]");
+    doc_blank(d);
+    doc_add(d, ST_DIM, "입력한 명령의 연결을 그린 그림입니다. 실행 내부를 추적한 기록은 아닙니다.");
+    doc_add(d, ST_DIM, "PID, fd, 함수별 설명은 [자세히 읽기]에서 볼 수 있습니다.");
+}
+
+void view_tui_help(Doc *d, const CommandDB *db)
+{
+    doc_clear(d);
+    doc_add(d, ST_TITLE, "도움말");
+    doc_add(d, ST_NORMAL, "마우스로 버튼을 누르거나 키보드 단축키를 사용하세요.");
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "마우스");
+    doc_add_bullet(d, ST_NORMAL, 2, "탭 클릭: 화면 이동 / 입력창 클릭: 입력 재개");
+    doc_add_bullet(d, ST_NORMAL, 2, "검색 결과 클릭: 선택 / 더블클릭: 설명 읽기");
+    doc_add_bullet(d, ST_NORMAL, 2, "휠: 본문 스크롤 / 파일 변경은 확인 창에서 결정");
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "키보드");
+    doc_add_bullet(d, ST_NORMAL, 2, "Tab: 다음 화면 / Esc: 입력 끝 또는 찾기로");
+    doc_add_bullet(d, ST_NORMAL, 2, "Enter: 검색, 명령 확인, 실행 / r: 명령 가져오기");
+    doc_add_bullet(d, ST_NORMAL, 2, "방향키: 선택 또는 스크롤 / PgUp, PgDn: 한 페이지 이동");
+    doc_add_bullet(d, ST_NORMAL, 2, "o: 자세히 읽기 / d: 연결 원리 상세 / n, p: 다른 명령 설명");
+    doc_add_bullet(d, ST_NORMAL, 2, "Ctrl+U: 입력 지우기 / ?: 도움말 / q: 종료");
+    doc_blank(d);
+    list_registered_keywords(d, db);
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "실행할 수 있는 범위");
+    doc_add_bullet(d, ST_NORMAL, 2, "단일 명령 또는 파이프 1개 / <, >, >> 파일 연결");
+    doc_add_bullet(d, ST_NORMAL, 2, "따옴표, 와일드카드 *, 변수 $, ;, && 등은 지원하지 않습니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "명령 실행 중 키보드 입력을 넘기지 않습니다. 파일을 지정하세요.");
+    doc_add_bullet(d, ST_NORMAL, 2, "파일 변경은 되돌릴 수 없습니다. 연습 파일을 사용하세요.");
+    doc_blank(d);
+    doc_add(d, ST_DIM, "마우스로 터미널 텍스트를 선택하려면 Shift를 누른 채 드래그해 보세요.");
+    doc_add(d, ST_DIM, "실제 한글 입력 전환은 Ubuntu의 입력기 설정을 따릅니다.");
+}

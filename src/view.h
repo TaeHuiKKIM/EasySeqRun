@@ -21,6 +21,17 @@ typedef struct {
 
 #define MAX_SEARCH_ITEMS (MAX_RESULTS + 1)
 
+/* 화면 모드: 표 대신 짧은 블록과 일관된 들여쓰기로 읽기 쉽게 표시한다. */
+void view_tui_home(Doc *d);
+void view_tui_flow(Doc *d, const Analysis *a);
+void view_tui_help(Doc *d, const CommandDB *db);
+int view_tui_search(Doc *d, const CommandDB *db, const SearchOutput *so,
+                    const char *query, SearchItem *items, int selected);
+void view_tui_command(Doc *d, const CommandDB *db, int cmd_index, const AllowList *al);
+void view_tui_analysis(Doc *d, const Analysis *a);
+void view_tui_result(Doc *d, const CommandDB *db, const Analysis *a,
+                     const RunResult *r, const char *cwd);
+
 void view_search_home(Doc *d, const CommandDB *db);
 /* 선택 가능한 항목 수를 돌려준다. selected 항목의 미리 보기를 아래에 붙인다. */
 int  view_search(Doc *d, const CommandDB *db, const SearchOutput *so, const char *query,

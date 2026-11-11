@@ -1,0 +1,10 @@
+python3 tests/mouse_check.py
+PASS quick-start keyword click
+PASS mouse tab navigation while editing
+PASS mouse analyze and execute pipeline
+PASS literal command output is never treated as UI headings
+PASS wrapped search selection and double click
+PASS modal blocks background; cancel and confirm preserve files
+PASS detail and help wheel scrolling
+PASS 80x24 resize and search wheel action
+PASS small terminal recovery and mouse quit

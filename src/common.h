@@ -7,7 +7,7 @@
 #ifndef ESR_COMMON_H
 #define ESR_COMMON_H
 
-#define ESR_VERSION "0.2 초안"
+#define ESR_VERSION "0.3"
 
 /* ---- 입력 제한 ---- */
 #define MAX_INPUT_BYTES    256  /* 명령 한 줄의 최대 길이 (UTF-8 바이트) */

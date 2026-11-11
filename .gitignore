@@ -1,0 +1,18 @@
+# Local secrets must never be committed
+.env
+.env.*
+**/.env
+**/.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local build and test output
+/esr
+*.o
+/lab/
+/tests/bin/
+/tests/out/
+__pycache__/
+*.pyc
