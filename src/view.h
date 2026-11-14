@@ -24,6 +24,7 @@ typedef struct {
 /* 화면 모드: 표 대신 짧은 블록과 일관된 들여쓰기로 읽기 쉽게 표시한다. */
 void view_tui_home(Doc *d);
 void view_tui_flow(Doc *d, const Analysis *a);
+void view_tui_flow_detail(Doc *d, const Analysis *a, const RunResult *r);
 void view_tui_help(Doc *d, const CommandDB *db);
 int view_tui_search(Doc *d, const CommandDB *db, const SearchOutput *so,
                     const char *query, SearchItem *items, int selected);

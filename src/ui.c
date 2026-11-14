@@ -732,8 +732,8 @@ static void rebuild_run(void)
 static void rebuild_flow(void)
 {
     if (app.flow_detail)
-        view_flow(&app.docs[SCR_FLOW], app.analyzed ? &app.an : NULL,
-                  run_matches_analysis() ? &app.run : NULL, 1);
+        view_tui_flow_detail(&app.docs[SCR_FLOW], app.analyzed ? &app.an : NULL,
+                             run_matches_analysis() ? &app.run : NULL);
     else
         view_tui_flow(&app.docs[SCR_FLOW], app.analyzed ? &app.an : NULL);
 }
@@ -1567,6 +1567,10 @@ static void handle_key(int is_fn, wint_t ch)
                 app.result_more = !app.result_more;
                 rebuild_run();
                 scroll_to_anchor(SCR_RUN);
+            } else if (app.screen == SCR_FLOW) {
+                app.flow_detail = !app.flow_detail;
+                app.scroll[SCR_FLOW] = 0;
+                rebuild_flow();
             }
             return;
         case '/': case 'e': case 'E':
@@ -1664,6 +1668,7 @@ static void handle_key(int is_fn, wint_t ch)
     case SCR_FLOW:
         if (!is_fn && (ch == 'd' || ch == 'D')) {
             app.flow_detail = !app.flow_detail;
+            app.scroll[SCR_FLOW] = 0;
             rebuild_flow();
             return;
         }
