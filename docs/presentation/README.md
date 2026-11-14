@@ -13,6 +13,7 @@
 | 실행과 예시의 정확성 검사 | [로그](../ui-qa-2026-11-11/tutorial-cli.log) | 해당 검증 버전의 실행 214/예시 15개 결과. 미래 버전 전체 보증 아님 |
 | 일부 글자 검색 → 전체 목록 → 옵션 체크 → 기존 분석/실행 | [변경 기록](../changes/2026-11-11-search-catalog-options.md), [builder.c](../../src/builder.c), [검증/캡처](../evidence/2026-11-11-discovery/README.md) | 사용자 요청, AI 구현/리뷰/자동 검증. 실제 사용자 사용성 수치/IME 검증 없음 |
 | 명령을 재구성할 때 옵션 순서로 의미가 바뀌는 문제 | [트러블슈팅](../troubleshooting/2026-11-11-builder-argument-order.md), [단위 검사](../../tests/feature_check.c) | 실패 재현 후 수정. 팀원 이해 확인은 별도 |
+| 4단계(연결 원리) 자세히 읽기를 초보자 눈높이로 축소 | [변경 기록](../changes/2026-11-11-simplify-flow-detail.md), [view.c](../../src/view.c), [mouse_check.py](../../tests/mouse_check.py) | 내부 보조 통로 생략 후 핵심 PID/파이프/종료 상태와 4단계 원리만 표시. CLI/TUI 회귀 검증 통과 |
 
 ## 새 주장 추가 시 항목
 - 발표에 쓸 한 문장 / 해당 시연 커밋
