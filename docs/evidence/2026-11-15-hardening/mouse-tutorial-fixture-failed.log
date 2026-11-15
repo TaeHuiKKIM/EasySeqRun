@@ -1,0 +1,75 @@
+python3 tests/mouse_check.py
+PASS minimal search input
+PASS mouse tab navigation while editing
+PASS mouse analyze, execute, and simplified flow detail
+PASS literal command output is never treated as UI headings
+PASS wrapped search selection and double click
+PASS modal blocks background; cancel and confirm preserve files
+PASS detail and help wheel scrolling
+PASS 80x24 resize and search wheel action
+PASS small terminal recovery and mouse quit
+python3 tests/gui_check.py
+PASS home contains only search prompt and essential actions
+PASS primary color confined to button interior
+PASS usage guidance is inside expanded command explanation
+PASS scrolling preserves fixed chrome
+PASS fixed action positions and modal background blocking
+PASS popup paging in tall terminal and 80x24 close
+python3 tests/small_window_check.py
+PASS small window exit confirm 'q' and terminal restored
+PASS small window exit confirm 'Q' and terminal restored
+PASS small window exit confirm '\x03' and terminal restored
+PASS small window exit search 'q' and terminal restored
+PASS small window exit search 'Q' and terminal restored
+PASS small window exit search '\x03' and terminal restored
+PASS small window exit help 'q' and terminal restored
+PASS small window exit help 'Q' and terminal restored
+PASS small window exit help '\x03' and terminal restored
+PASS small window exit catalog 'q' and terminal restored
+PASS small window exit catalog 'Q' and terminal restored
+PASS small window exit catalog '\x03' and terminal restored
+PASS small window exit options 'q' and terminal restored
+PASS small window exit options 'Q' and terminal restored
+PASS small window exit options '\x03' and terminal restored
+PASS invisible confirmation ignores execute keys and survives resize
+python3 tests/tutorial_check.py
+Traceback (most recent call last):
+  File "/src/tests/tutorial_check.py", line 21, in <module>
+    t.click('[ 실행하기 ]'); t.expect('완료')
+                             ^^^^^^^^^^^^^^^^
+  File "/src/tests/mouse_check.py", line 39, in expect
+    assert text in self.text(), f'Missing {text!r}\n{self.text()}'
+           ^^^^^^^^^^^^^^^^^^^
+AssertionError: Missing '완료'
+  EasySeqRun | ESR 0.3  현재 디렉터리: /tmp/esr-tutorial-fjnkvh6q
+    1 찾기            2 설명          > 3 구성/실행       4 연결 원리
+  4/4 오류를 보고 [수정]에서 고쳐 보세요.                                              건너뛰기
+  명령> wc -l input.txt
+   실행 판정: 가능 ───────────────────────────────────────────────────────────────────────────────
+  [실행 결과]
+  실제로 실행해서 받은 결과입니다. 휠로 아래 내용을 볼 수 있습니다.
+    wc: 종료 코드 1 (0이 아님: 보통 실패를 뜻함)
+    표준 출력 (마지막 명령 wc -l input.txt 의 출력)
+        (출력 없음)
+    표준 오류 (wc -l input.txt, 원래 메시지)
+        wc: input.txt: No such file or directory
+
+    안내
+    - input.txt 을(를) 찾을 수 없습니다. 이름과 현재
+      디렉터리(/tmp/esr-tutorial-fjnkvh6q)를 확인하세요.
+
+
+
+
+
+
+
+
+
+  ┌──────────────────┐ ┌────────────┐ ┌──────────────┐            ┌────────┐
+  │   > 다시 실행    │ │    수정    │ │ 자세히 읽기  │            │  종료  │
+  └──────────────────┘ └────────────┘ └──────────────┘            └────────┘
+실행을 마쳤습니다 (0.02초).
+
+
+make: *** [Makefile:80: mouse-test] Error 1

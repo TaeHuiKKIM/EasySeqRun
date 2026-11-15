@@ -111,6 +111,14 @@ static void add_indented(Doc *d, int style, int indent, const char *text)
     push_line(d, style, indent, line);
 }
 
+void doc_copy_line(Doc *d, const DocLine *line)
+{
+    int style = line->style, indent = line->cont_indent, selected = line->select_id;
+    char *text = xstrdup(line->text);
+    push_line(d, style, indent, text);
+    d->lines[d->n - 1].select_id = selected;
+}
+
 void doc_add(Doc *d, int style, const char *fmt, ...)
 {
     char tmp[2048];

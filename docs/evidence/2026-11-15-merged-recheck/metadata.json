@@ -1,0 +1,16 @@
+{
+  "date_kst": "2026-11-15",
+  "base": "3e282e33ada44b344f49bd1b5728eb87cda21a08",
+  "tested": "53f175d494bf92522576d6047850c8724d06e6f1",
+  "pr": 1,
+  "merged_at_utc": "2026-11-14T03:59:10Z",
+  "isolation": "git archive of exact SHA extracted to /tmp/esr-recheck-53f175d inside Ubuntu container; original dirty checkout preserved",
+  "unchanged_modules": [
+    "src/runner.c",
+    "src/parser.c",
+    "src/builder.c",
+    "src/cmddb.c",
+    "src/main.c",
+    "src/doc.c"
+  ]
+}

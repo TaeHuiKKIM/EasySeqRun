@@ -6,6 +6,7 @@ from mouse_check import Terminal
 
 with tempfile.TemporaryDirectory(prefix='esr-tutorial-') as work:
     pathlib.Path(work, 'fruits.txt').write_text('apple\nbanana\ncarrot\n')
+    pathlib.Path(work, 'input.txt').write_text('apple\nbanana\ncarrot\n')
     t = Terminal(work)
     try:
         t.expect('1/4')
@@ -17,6 +18,7 @@ with tempfile.TemporaryDirectory(prefix='esr-tutorial-') as work:
         t.click('1 찾기')
         t.click('[ 설명 읽기 ]'); t.expect('3/4')
         t.click('[ 이 명령 사용 ]'); t.expect('4/4')
+        t.expect('명령> wc -l input.txt')
         assert '[실행 결과]' not in t.text(), 'Tutorial executed automatically'
         t.click('[ 실행하기 ]'); t.expect('완료')
         t.expect('종료 코드 0 (성공)')

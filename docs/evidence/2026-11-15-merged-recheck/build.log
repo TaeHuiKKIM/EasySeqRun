@@ -1,0 +1,12 @@
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/tmp/esr-recheck-53f175d/data"' -c src/main.c -o src/main.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/tmp/esr-recheck-53f175d/data"' -c src/util.c -o src/util.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/tmp/esr-recheck-53f175d/data"' -c src/doc.c -o src/doc.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/tmp/esr-recheck-53f175d/data"' -c src/cmddb.c -o src/cmddb.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/tmp/esr-recheck-53f175d/data"' -c src/policy.c -o src/policy.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/tmp/esr-recheck-53f175d/data"' -c src/builder.c -o src/builder.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/tmp/esr-recheck-53f175d/data"' -c src/parser.c -o src/parser.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/tmp/esr-recheck-53f175d/data"' -c src/runner.c -o src/runner.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/tmp/esr-recheck-53f175d/data"' -c src/view.c -o src/view.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/tmp/esr-recheck-53f175d/data"' -c src/ui.c -o src/ui.o
+gcc -std=c11 -Wall -Wextra -Wshadow -Wformat=2 -Wpedantic -O2 -g -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600  -DESR_DATA_DIR='"/tmp/esr-recheck-53f175d/data"' -c src/cli.c -o src/cli.o
+gcc -O2 -g -o esr src/main.o src/util.o src/doc.o src/cmddb.o src/policy.o src/builder.o src/parser.o src/runner.o src/view.o src/ui.o src/cli.o -lncursesw -ltinfo

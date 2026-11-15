@@ -1,0 +1,6 @@
+test_direct_runner_rejects_malformed_plans_before_side_effects (__main__.EngineHardening.test_direct_runner_rejects_malformed_plans_before_side_effects) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 1.635s
+
+OK

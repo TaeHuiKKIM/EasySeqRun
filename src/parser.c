@@ -752,7 +752,11 @@ void analyze_command(const CommandDB *db, const AllowList *al,
     /* 4-3) 구간마다: 허용 목록, 옵션 등록 여부, 단어 수 */
     for (int s = 0; s < a->nsegs; s++) {
         Segment *S = &a->segs[s];
-        if (S->nwords == 0 || S->has_bad_chars)
+        if (S->nwords == 0) {
+            add_reason(a, "%d번째 구간에 명령이 없습니다. 리다이렉션만 실행할 수 없습니다.", s + 1);
+            continue;
+        }
+        if (S->has_bad_chars)
             continue; /* 이미 이유를 적었음 */
         if (S->nwords > MAX_WORDS_PER_CMD)
             add_reason(a, "%s: 명령 하나의 단어는 최대 %d개입니다. (입력: %d개)",

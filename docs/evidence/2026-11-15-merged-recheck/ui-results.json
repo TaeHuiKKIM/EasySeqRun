@@ -1,0 +1,349 @@
+[
+  {
+    "case": "keyword_loss",
+    "result": "OBSERVED",
+    "details": {
+      "original": "echo 추가한줄 >> memo.txt",
+      "actual": "명령> echo 안녕 리눅스"
+    }
+  },
+  {
+    "case": "head_loss",
+    "result": "OBSERVED",
+    "details": {
+      "original": "head -1 input.txt",
+      "actual": "명령> head"
+    }
+  },
+  {
+    "case": "confirm_keys",
+    "result": "OBSERVED",
+    "details": {
+      "pgdn_changed": false,
+      "wheel_changed": true,
+      "file_created": false
+    }
+  },
+  {
+    "case": "stale_flow",
+    "result": "OBSERVED",
+    "details": {
+      "new_input": "명령> pwd",
+      "old_pipeline_visible": true
+    }
+  },
+  {
+    "case": "longoutput",
+    "result": "OBSERVED",
+    "details": {
+      "simple_has_end": false,
+      "simple_truncation_notice": false,
+      "detail_has_end": true
+    }
+  },
+  {
+    "case": "empty_search",
+    "result": "OBSERVED",
+    "details": {
+      "empty_input": "검색어>",
+      "old_result_visible": true
+    }
+  },
+  {
+    "case": "zerooptions",
+    "result": "OBSERVED",
+    "details": {
+      "empty_option_dialog": true,
+      "arg_editor_visible": true
+    }
+  },
+  {
+    "case": "resize_matrix",
+    "result": "OBSERVED",
+    "details": {
+      "resizes": 56,
+      "details": [
+        [
+          "search",
+          79,
+          24
+        ],
+        [
+          "search",
+          80,
+          23
+        ],
+        [
+          "search",
+          1,
+          1
+        ],
+        [
+          "search",
+          40,
+          10
+        ],
+        [
+          "search",
+          80,
+          24
+        ],
+        [
+          "search",
+          100,
+          30
+        ],
+        [
+          "search",
+          160,
+          60
+        ],
+        [
+          "search",
+          80,
+          24
+        ],
+        [
+          "detail",
+          79,
+          24
+        ],
+        [
+          "detail",
+          80,
+          23
+        ],
+        [
+          "detail",
+          1,
+          1
+        ],
+        [
+          "detail",
+          40,
+          10
+        ],
+        [
+          "detail",
+          80,
+          24
+        ],
+        [
+          "detail",
+          100,
+          30
+        ],
+        [
+          "detail",
+          160,
+          60
+        ],
+        [
+          "detail",
+          80,
+          24
+        ],
+        [
+          "run",
+          79,
+          24
+        ],
+        [
+          "run",
+          80,
+          23
+        ],
+        [
+          "run",
+          1,
+          1
+        ],
+        [
+          "run",
+          40,
+          10
+        ],
+        [
+          "run",
+          80,
+          24
+        ],
+        [
+          "run",
+          100,
+          30
+        ],
+        [
+          "run",
+          160,
+          60
+        ],
+        [
+          "run",
+          80,
+          24
+        ],
+        [
+          "flow",
+          79,
+          24
+        ],
+        [
+          "flow",
+          80,
+          23
+        ],
+        [
+          "flow",
+          1,
+          1
+        ],
+        [
+          "flow",
+          40,
+          10
+        ],
+        [
+          "flow",
+          80,
+          24
+        ],
+        [
+          "flow",
+          100,
+          30
+        ],
+        [
+          "flow",
+          160,
+          60
+        ],
+        [
+          "flow",
+          80,
+          24
+        ],
+        [
+          "help",
+          79,
+          24
+        ],
+        [
+          "help",
+          80,
+          23
+        ],
+        [
+          "help",
+          1,
+          1
+        ],
+        [
+          "help",
+          40,
+          10
+        ],
+        [
+          "help",
+          80,
+          24
+        ],
+        [
+          "help",
+          100,
+          30
+        ],
+        [
+          "help",
+          160,
+          60
+        ],
+        [
+          "help",
+          80,
+          24
+        ],
+        [
+          "catalog",
+          79,
+          24
+        ],
+        [
+          "catalog",
+          80,
+          23
+        ],
+        [
+          "catalog",
+          1,
+          1
+        ],
+        [
+          "catalog",
+          40,
+          10
+        ],
+        [
+          "catalog",
+          80,
+          24
+        ],
+        [
+          "catalog",
+          100,
+          30
+        ],
+        [
+          "catalog",
+          160,
+          60
+        ],
+        [
+          "catalog",
+          80,
+          24
+        ],
+        [
+          "options",
+          79,
+          24
+        ],
+        [
+          "options",
+          80,
+          23
+        ],
+        [
+          "options",
+          1,
+          1
+        ],
+        [
+          "options",
+          40,
+          10
+        ],
+        [
+          "options",
+          80,
+          24
+        ],
+        [
+          "options",
+          100,
+          30
+        ],
+        [
+          "options",
+          160,
+          60
+        ],
+        [
+          "options",
+          80,
+          24
+        ]
+      ]
+    }
+  }
+]

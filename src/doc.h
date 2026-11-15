@@ -68,4 +68,7 @@ void doc_set_anchor(Doc *d);
 /* 마지막에 추가한 줄을 선택 가능한 줄로 표시 */
 void doc_mark_last_selectable(Doc *d, int select_id);
 
+/* Copy an already sanitized line without a printf buffer size limit. */
+void doc_copy_line(Doc *d, const DocLine *line);
+
 #endif

@@ -1,0 +1,713 @@
+test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) ...
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value='1junk') ... FAIL
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value='1.9') ... FAIL
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value='2junk') ... FAIL
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value=' 1') ... FAIL
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value='+1') ... FAIL
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value='1 ') ... FAIL
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value='1junk') ... FAIL
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value='1.9') ... FAIL
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value='2junk') ... FAIL
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value=' 1') ... FAIL
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value='+1') ... FAIL
+  test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value='1 ') ... FAIL
+test_empty_command_database_is_rejected (__main__.EngineHardening.test_empty_command_database_is_rejected) ...
+  test_empty_command_database_is_rejected (__main__.EngineHardening.test_empty_command_database_is_rejected) (contents='') ... FAIL
+  test_empty_command_database_is_rejected (__main__.EngineHardening.test_empty_command_database_is_rejected) (contents='# no commands\n') ... FAIL
+  test_empty_command_database_is_rejected (__main__.EngineHardening.test_empty_command_database_is_rejected) (contents='[keyword 빈목록]\nnote = no commands\n') ... FAIL
+test_eof_does_not_disable_child_deadline (__main__.EngineHardening.test_eof_does_not_disable_child_deadline) ...
+  test_eof_does_not_disable_child_deadline (__main__.EngineHardening.test_eof_does_not_disable_child_deadline) (cmd='esr_hardening_helper close') ... FAIL
+  test_eof_does_not_disable_child_deadline (__main__.EngineHardening.test_eof_does_not_disable_child_deadline) (cmd='esr_hardening_helper close | wc -l') ... FAIL
+  test_eof_does_not_disable_child_deadline (__main__.EngineHardening.test_eof_does_not_disable_child_deadline) (cmd='echo value | esr_hardening_helper close') ... FAIL
+test_exec_errors_exit127_fair_capture_and_cleanup_stay_distinct (__main__.EngineHardening.test_exec_errors_exit127_fair_capture_and_cleanup_stay_distinct) ... ok
+test_fifo_preexec_obeys_deadline (__main__.EngineHardening.test_fifo_preexec_obeys_deadline) ...
+  test_fifo_preexec_obeys_deadline (__main__.EngineHardening.test_fifo_preexec_obeys_deadline) (cmd='cat < fifo') ... FAIL
+  test_fifo_preexec_obeys_deadline (__main__.EngineHardening.test_fifo_preexec_obeys_deadline) (cmd='cat < fifo | wc -l') ... FAIL
+test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) ...
+  test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='< input.txt') ... FAIL
+  test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='> target.txt') ... FAIL
+  test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='>> target.txt') ... FAIL
+  test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='< input.txt > target.txt') ... FAIL
+  test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='< input.txt | wc -l') ... FAIL
+  test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='echo value | > target.txt') ... FAIL
+  test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='echo value | >> target.txt') ... FAIL
+test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) ... FAIL
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value='1junk')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value='1.9')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value='2junk')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value=' 1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value='+1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='-t', value='1 ')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value='1junk')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value='1.9')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value='2junk')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value=' 1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value='+1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) (flag='--repeat', value='1 ')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 142, in test_cli_numbers_require_whole_decimal_in_range
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 16개, 키워드 23개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_empty_command_database_is_rejected (__main__.EngineHardening.test_empty_command_database_is_rejected) (contents='')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 132, in test_empty_command_database_is_rejected
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 0개, 키워드 0개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_empty_command_database_is_rejected (__main__.EngineHardening.test_empty_command_database_is_rejected) (contents='# no commands\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 132, in test_empty_command_database_is_rejected
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 0개, 키워드 0개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_empty_command_database_is_rejected (__main__.EngineHardening.test_empty_command_database_is_rejected) (contents='[keyword 빈목록]\nnote = no commands\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 132, in test_empty_command_database_is_rejected
+    self.assertEqual(rc, 1, output)
+AssertionError: 0 != 1 : 명령어 0개, 키워드 1개, 실행 허용 18개를 읽었습니다.
+
+
+======================================================================
+FAIL: test_eof_does_not_disable_child_deadline (__main__.EngineHardening.test_eof_does_not_disable_child_deadline) (cmd='esr_hardening_helper close')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 117, in test_eof_does_not_disable_child_deadline
+    self.assertFalse(expired, "capture EOF bypassed ESR deadline")
+AssertionError: True is not false : capture EOF bypassed ESR deadline
+
+======================================================================
+FAIL: test_eof_does_not_disable_child_deadline (__main__.EngineHardening.test_eof_does_not_disable_child_deadline) (cmd='esr_hardening_helper close | wc -l')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 117, in test_eof_does_not_disable_child_deadline
+    self.assertFalse(expired, "capture EOF bypassed ESR deadline")
+AssertionError: True is not false : capture EOF bypassed ESR deadline
+
+======================================================================
+FAIL: test_eof_does_not_disable_child_deadline (__main__.EngineHardening.test_eof_does_not_disable_child_deadline) (cmd='echo value | esr_hardening_helper close')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 117, in test_eof_does_not_disable_child_deadline
+    self.assertFalse(expired, "capture EOF bypassed ESR deadline")
+AssertionError: True is not false : capture EOF bypassed ESR deadline
+
+======================================================================
+FAIL: test_fifo_preexec_obeys_deadline (__main__.EngineHardening.test_fifo_preexec_obeys_deadline) (cmd='cat < fifo')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 104, in test_fifo_preexec_obeys_deadline
+    self.assertFalse(expired, "pre-exec open bypassed ESR deadline")
+AssertionError: True is not false : pre-exec open bypassed ESR deadline
+
+======================================================================
+FAIL: test_fifo_preexec_obeys_deadline (__main__.EngineHardening.test_fifo_preexec_obeys_deadline) (cmd='cat < fifo | wc -l')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 104, in test_fifo_preexec_obeys_deadline
+    self.assertFalse(expired, "pre-exec open bypassed ESR deadline")
+AssertionError: True is not false : pre-exec open bypassed ESR deadline
+
+======================================================================
+FAIL: test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='< input.txt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 92, in test_redirect_without_command_never_changes_files
+    self.assertEqual(rc, 2, output[-2500:])
+AssertionError: 0 != 2 : 명령: < input.txt
+판정 (설명 지원과 실행 허용은 따로 정합니다)
+  설명 판정           모든 부분을 설명했습니다.
+  실행 판정           실행할 수 있습니다. (명령 1개, 파이프 0개, 파일 변경 없음)
+
+구성 설명
+  부분            종류            뜻
+  < input.txt     리다이렉션      표준 입력(0번)을 input.txt 파일에서 읽습니다. 파일 내용은 바뀌지 않습니다.
+
+[실행 결과] ESR이 방금 실제로 실행해서 받은 값입니다. (고정 예시 아님)
+  걸린 시간           0.05초
+  현재 디렉터리       /tmp/esr-hardening-engine-qw1c52tq
+  첫 명령의 입력      input.txt 파일 (< 리다이렉션)
+
+  표준 출력 (마지막 명령  의 출력)
+      (출력 없음)
+  표준 오류 (, 원래 메시지)
+      (없음)
+
+  종료 상태 (waitpid로 확인)
+                        시그널 11(SIGSEGV)로 종료
+
+  안내
+  (덧붙일 안내 없음)
+  [4 연결 원리] 화면에서 이번 실행의 PID, fd 번호를 볼 수 있습니다.
+
+연결 원리
+[3 구성/실행] 화면에서 명령을 입력하고 Enter로 분석하면,
+그 명령의 구성을 바탕으로 연결 그림을 보여 줍니다.
+예: cat input.txt | wc -l
+
+[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]
+
+[정리 확인] 실행 1회, ESR의 열린 fd: 실행 전 3개, 실행 후 3개, 회수하지 않은 자식: 없음
+
+
+======================================================================
+FAIL: test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='> target.txt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 92, in test_redirect_without_command_never_changes_files
+    self.assertEqual(rc, 2, output[-2500:])
+AssertionError: 0 != 2 : 명령: > target.txt
+판정 (설명 지원과 실행 허용은 따로 정합니다)
+  설명 판정           모든 부분을 설명했습니다.
+  실행 판정           실행할 수 있습니다. (명령 1개, 파이프 0개, 실행 전 확인 필요)
+  참고: 마지막 명령의 표준 출력은 target.txt 파일로 가므로 화면(ESR)에는 보이지 않습니다. 실행 후 cat target.txt 로 확인하세요.
+  참고: 파일을 만들거나 바꿀 수 있어, 실행 전에 확인을 받습니다.
+
+구성 설명
+  부분            종류            뜻
+  > target.txt    리다이렉션      표준 출력(1번)을 target.txt 파일로 보냅니다. 파일이 없으면 만들고, 이미 있으면 내용을 지우고 덮어씁니다. 출력은 화면에 보이지 않습니다. (실행 전 확인)
+
+이 명령 줄은 파일을 만들거나 바꿀 수 있습니다. 실행할까요?
+
+  출력 리다이렉션     > target.txt
+  현재 상태           있음 (파일, 16바이트)
+  실행하면            기존 내용을 모두 지우고 새 출력으로 덮어씁니다. 지운 내용은 되돌릴 수 없습니다.
+
+이 확인 창은 보안 장치가 아닙니다. 실행하면 되돌릴 수 없는 변경일 수 있습니다.
+연습용 디렉터리(make lab 으로 만든 lab/)에서 실행하는 것을 권장합니다.
+
+[y] 실행    [n 또는 Esc] 취소
+(--yes 옵션으로 확인함)
+
+[실행 결과] ESR이 방금 실제로 실행해서 받은 값입니다. (고정 예시 아님)
+  걸린 시간           0.04초
+  현재 디렉터리       /tmp/esr-hardening-engine-qw1c52tq
+  첫 명령의 입력      /dev/null (빈 입력. 키보드 입력은 넘기지 않음)
+
+  표준 출력 (마지막 명령  의 출력) -> target.txt 파일 (> 덮어쓰기)
+      출력은 파일로 갔으므로 화면에는 보이지 않습니다. 내용은 cat target.txt 로 확인하세요.
+      실행 후 target.txt: 있음 (파일, 0바이트) (지금 확인한 값)
+  표준 오류 (, 원래 메시지)
+      (없음)
+
+  종료 상태 (waitpid로 확인)
+                        시그널 11(SIGSEGV)로 종료
+
+  안내
+  (덧붙일 안내 없음)
+  [4 연결 원리] 화면에서 이번 실행의 PID, fd 번호를 볼 수 있습니다.
+
+연결 원리
+[3 구성/실행] 화면에서 명령을 입력하고 Enter로 분석하면,
+그 명령의 구성을 바탕으로 연결 그림을 보여 줍니다.
+예: cat input.txt | wc -l
+
+[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]
+
+[정리 확인] 실행 1회, ESR의 열린 fd: 실행 전 3개, 실행 후 3개, 회수하지 않은 자식: 없음
+
+
+======================================================================
+FAIL: test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='>> target.txt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 92, in test_redirect_without_command_never_changes_files
+    self.assertEqual(rc, 2, output[-2500:])
+AssertionError: 0 != 2 : 명령: >> target.txt
+판정 (설명 지원과 실행 허용은 따로 정합니다)
+  설명 판정           모든 부분을 설명했습니다.
+  실행 판정           실행할 수 있습니다. (명령 1개, 파이프 0개, 실행 전 확인 필요)
+  참고: 마지막 명령의 표준 출력은 target.txt 파일로 가므로 화면(ESR)에는 보이지 않습니다. 실행 후 cat target.txt 로 확인하세요.
+  참고: 파일을 만들거나 바꿀 수 있어, 실행 전에 확인을 받습니다.
+
+구성 설명
+  부분            종류            뜻
+  >> target.txt   리다이렉션      표준 출력(1번)을 target.txt 파일의 끝에 덧붙입니다. 기존 내용은 그대로이고, 파일이 없으면 만듭니다. (실행 전 확인)
+
+이 명령 줄은 파일을 만들거나 바꿀 수 있습니다. 실행할까요?
+
+  출력 리다이렉션     >> target.txt
+  현재 상태           있음 (파일, 16바이트)
+  실행하면            기존 내용은 그대로 두고, 끝에 출력을 덧붙입니다.
+
+이 확인 창은 보안 장치가 아닙니다. 실행하면 되돌릴 수 없는 변경일 수 있습니다.
+연습용 디렉터리(make lab 으로 만든 lab/)에서 실행하는 것을 권장합니다.
+
+[y] 실행    [n 또는 Esc] 취소
+(--yes 옵션으로 확인함)
+
+[실행 결과] ESR이 방금 실제로 실행해서 받은 값입니다. (고정 예시 아님)
+  걸린 시간           0.04초
+  현재 디렉터리       /tmp/esr-hardening-engine-qw1c52tq
+  첫 명령의 입력      /dev/null (빈 입력. 키보드 입력은 넘기지 않음)
+
+  표준 출력 (마지막 명령  의 출력) -> target.txt 파일 (>> 덧붙이기)
+      출력은 파일로 갔으므로 화면에는 보이지 않습니다. 내용은 cat target.txt 로 확인하세요.
+      실행 후 target.txt: 있음 (파일, 16바이트) (지금 확인한 값)
+  표준 오류 (, 원래 메시지)
+      (없음)
+
+  종료 상태 (waitpid로 확인)
+                        시그널 11(SIGSEGV)로 종료
+
+  안내
+  (덧붙일 안내 없음)
+  [4 연결 원리] 화면에서 이번 실행의 PID, fd 번호를 볼 수 있습니다.
+
+연결 원리
+[3 구성/실행] 화면에서 명령을 입력하고 Enter로 분석하면,
+그 명령의 구성을 바탕으로 연결 그림을 보여 줍니다.
+예: cat input.txt | wc -l
+
+[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]
+
+[정리 확인] 실행 1회, ESR의 열린 fd: 실행 전 3개, 실행 후 3개, 회수하지 않은 자식: 없음
+
+
+======================================================================
+FAIL: test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='< input.txt > target.txt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 92, in test_redirect_without_command_never_changes_files
+    self.assertEqual(rc, 2, output[-2500:])
+AssertionError: 0 != 2 : 명령: < input.txt > target.txt
+판정 (설명 지원과 실행 허용은 따로 정합니다)
+  설명 판정           모든 부분을 설명했습니다.
+  실행 판정           실행할 수 있습니다. (명령 1개, 파이프 0개, 실행 전 확인 필요)
+  참고: 마지막 명령의 표준 출력은 target.txt 파일로 가므로 화면(ESR)에는 보이지 않습니다. 실행 후 cat target.txt 로 확인하세요.
+  참고: 파일을 만들거나 바꿀 수 있어, 실행 전에 확인을 받습니다.
+
+구성 설명
+  부분            종류            뜻
+  < input.txt     리다이렉션      표준 입력(0번)을 input.txt 파일에서 읽습니다. 파일 내용은 바뀌지 않습니다.
+  > target.txt    리다이렉션      표준 출력(1번)을 target.txt 파일로 보냅니다. 파일이 없으면 만들고, 이미 있으면 내용을 지우고 덮어씁니다. 출력은 화면에 보이지 않습니다. (실행 전 확인)
+
+이 명령 줄은 파일을 만들거나 바꿀 수 있습니다. 실행할까요?
+
+  출력 리다이렉션     > target.txt
+  현재 상태           있음 (파일, 16바이트)
+  실행하면            기존 내용을 모두 지우고 새 출력으로 덮어씁니다. 지운 내용은 되돌릴 수 없습니다.
+
+이 확인 창은 보안 장치가 아닙니다. 실행하면 되돌릴 수 없는 변경일 수 있습니다.
+연습용 디렉터리(make lab 으로 만든 lab/)에서 실행하는 것을 권장합니다.
+
+[y] 실행    [n 또는 Esc] 취소
+(--yes 옵션으로 확인함)
+
+[실행 결과] ESR이 방금 실제로 실행해서 받은 값입니다. (고정 예시 아님)
+  걸린 시간           0.02초
+  현재 디렉터리       /tmp/esr-hardening-engine-qw1c52tq
+  첫 명령의 입력      input.txt 파일 (< 리다이렉션)
+
+  표준 출력 (마지막 명령  의 출력) -> target.txt 파일 (> 덮어쓰기)
+      출력은 파일로 갔으므로 화면에는 보이지 않습니다. 내용은 cat target.txt 로 확인하세요.
+      실행 후 target.txt: 있음 (파일, 0바이트) (지금 확인한 값)
+  표준 오류 (, 원래 메시지)
+      (없음)
+
+  종료 상태 (waitpid로 확인)
+                        시그널 11(SIGSEGV)로 종료
+
+  안내
+  (덧붙일 안내 없음)
+  [4 연결 원리] 화면에서 이번 실행의 PID, fd 번호를 볼 수 있습니다.
+
+연결 원리
+[3 구성/실행] 화면에서 명령을 입력하고 Enter로 분석하면,
+그 명령의 구성을 바탕으로 연결 그림을 보여 줍니다.
+예: cat input.txt | wc -l
+
+[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]
+
+[정리 확인] 실행 1회, ESR의 열린 fd: 실행 전 3개, 실행 후 3개, 회수하지 않은 자식: 없음
+
+
+======================================================================
+FAIL: test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='< input.txt | wc -l')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 92, in test_redirect_without_command_never_changes_files
+    self.assertEqual(rc, 2, output[-2500:])
+AssertionError: 0 != 2 : 명령: < input.txt | wc -l
+판정 (설명 지원과 실행 허용은 따로 정합니다)
+  설명 판정           모든 부분을 설명했습니다.
+  실행 판정           실행할 수 있습니다. (명령 2개, 파이프 1개, 파일 변경 없음)
+
+구성 설명
+  부분            종류            뜻
+  < input.txt     리다이렉션      표준 입력(0번)을 input.txt 파일에서 읽습니다. 파일 내용은 바뀌지 않습니다.
+  |               파이프          앞 명령의 표준 출력(1번)을 뒤 명령의 표준 입력(0번)으로 이어 줍니다.
+  wc              명령어          줄, 단어, 바이트 수를 셉니다. (word count)
+  -l              옵션            줄 수를 셉니다. 정확히는 줄바꿈 문자(\n)의 개수를 셉니다.
+
+[실행 결과] ESR이 방금 실제로 실행해서 받은 값입니다. (고정 예시 아님)
+  걸린 시간           0.02초
+  현재 디렉터리       /tmp/esr-hardening-engine-qw1c52tq
+  첫 명령의 입력      input.txt 파일 (< 리다이렉션)
+
+  표준 출력 (마지막 명령 wc -l 의 출력)
+      0
+  표준 오류 (, 원래 메시지)
+      (없음)
+  표준 오류 (wc -l, 원래 메시지)
+      (없음)
+
+  종료 상태 (waitpid로 확인)
+                        시그널 11(SIGSEGV)로 종료
+    wc -l               종료 코드 0 (성공)
+
+  안내
+  - 뒤 명령(wc)은 앞 명령이 파이프로 보낸 내용만 받습니다. 앞 명령이 실패해 받은 입력이 없거나 일부일 수 있습니다.
+  [4 연결 원리] 화면에서 이번 실행의 PID, fd 번호를 볼 수 있습니다.
+
+연결 원리
+[3 구성/실행] 화면에서 명령을 입력하고 Enter로 분석하면,
+그 명령의 구성을 바탕으로 연결 그림을 보여 줍니다.
+예: cat input.txt | wc -l
+
+[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]
+
+[정리 확인] 실행 1회, ESR의 열린 fd: 실행 전 3개, 실행 후 3개, 회수하지 않은 자식: 없음
+
+
+======================================================================
+FAIL: test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='echo value | > target.txt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 92, in test_redirect_without_command_never_changes_files
+    self.assertEqual(rc, 2, output[-2500:])
+AssertionError: 0 != 2 :  출력 리다이렉션     > target.txt
+  현재 상태           있음 (파일, 16바이트)
+  실행하면            기존 내용을 모두 지우고 새 출력으로 덮어씁니다. 지운 내용은 되돌릴 수 없습니다.
+
+이 확인 창은 보안 장치가 아닙니다. 실행하면 되돌릴 수 없는 변경일 수 있습니다.
+연습용 디렉터리(make lab 으로 만든 lab/)에서 실행하는 것을 권장합니다.
+
+[y] 실행    [n 또는 Esc] 취소
+(--yes 옵션으로 확인함)
+
+[실행 결과] ESR이 방금 실제로 실행해서 받은 값입니다. (고정 예시 아님)
+  걸린 시간           0.02초
+  현재 디렉터리       /tmp/esr-hardening-engine-qw1c52tq
+  첫 명령의 입력      /dev/null (빈 입력. 키보드 입력은 넘기지 않음)
+
+  표준 출력 (마지막 명령  의 출력) -> target.txt 파일 (> 덮어쓰기)
+      출력은 파일로 갔으므로 화면에는 보이지 않습니다. 내용은 cat target.txt 로 확인하세요.
+      실행 후 target.txt: 있음 (파일, 0바이트) (지금 확인한 값)
+  표준 오류 (echo value, 원래 메시지)
+      (없음)
+  표준 오류 (, 원래 메시지)
+      (없음)
+
+  종료 상태 (waitpid로 확인)
+    echo value          종료 코드 0 (성공)
+                        시그널 11(SIGSEGV)로 종료
+
+  안내
+  (덧붙일 안내 없음)
+  [4 연결 원리] 화면에서 이번 실행의 PID, fd 번호를 볼 수 있습니다.
+
+연결 원리   명령: echo value | > target.txt
+데이터 흐름 (이번 명령의 구성 기준: 명령 2개, 파이프 1개)
+
+    /dev/null (빈 입력)
+        |  표준 입력(0)
+        v
+    +--------------------+
+    | 자식 1: echo value |  표준 오류(2) -> ESR (echo 오류 통로)
+    +--------------------+
+        |  표준 출력(1)
+        v
+    [ 파이프: 명령 연결 통로 ]
+        |  표준 입력(0)
+        v
+    +-------------------+
+    | 자식 2: (빈 명령) |  표준 오류(2) -> ESR ( 오류 통로)
+    +-------------------+
+        |  표준 출력(1)
+        v
+    [ 파일 target.txt ]  (> : 마지막 자식이 내용을 비우고 쓰기로 open)
+
+  인자로 준 파일 이름은 명령에 글자로 전달될 뿐이고, 그 파일을 여는 것은 명령(자식) 자신입니다.
+  < , > , >> 의 파일은 반대로 ESR 코드가 fork 후 자식 안에서(exec 전에) 열어 0번이나 1번에 연결합니다. 명령은 파일 이름을 모르고 0번, 1번만 씁니다.
+  echo 의 표준 출력이 파이프를 지나  의 표준 입력이 됩니다.
+
+[실행 기록] ESR(부모 프로세스)이 이번 실행에서 직접 받은 값입니다.
+  부모가 pipe()를 호출한 직후 받은 fd 번호 (읽기 끝 / 쓰기 끝)
+    결과 수집 통로      3 / 4
+    echo 오류 통로      5 / 6
+     오류 통로          7 / 8
+    명령 연결 파이프    9 / 10
+    echo exec 보고 통로 11 / 12
+     exec 보고 통로     11 / 12
+    exec 보고 통로는 명령마다 만들고 바로 닫으므로 같은 번호가 다시 쓰일 수 있습니다.
+  fork() 반환값으로 받은 자식 PID
+    자식 1 (echo)       338
+    자식 2 ()           339
+  exec 확인 (부모가 exec 보고 통로에서 읽은 결과)
+    echo                오류 보고 없이 통로가 닫힘 -> dup2와 execvp가 성공했다고 판단
+                        오류 보고 없이 통로가 닫힘 -> 파일 열기, dup2, execvp가 성공했다고 판단
+  waitpid()로 받은 종료 상태
+    echo                정상 종료, 종료 코드 0
+                        시그널 11(SIGSEGV)로 종료
+  위 fd 번호는 부모 쪽 번호이며, 부모는 실행이 끝나기 전에 모두 닫았습니다.
+  < , > , >> 의 파일은 자식이 fork 후 직접 열기 때문에, 그 fd 번호는 부모(ESR)가 받지 않아 여기에 없습니다.
+  자식 안에서 dup2 후 0, 1, 2번이 된다는 것은 [일반 원리]이고, ESR이 자식 내부를 직접 관찰한 값은 아닙니다.
+
+[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]
+
+[정리 확인] 실행 1회, ESR의 열린 fd: 실행 전 3개, 실행 후 3개, 회수하지 않은 자식: 없음
+
+
+======================================================================
+FAIL: test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) (cmd='echo value | >> target.txt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 92, in test_redirect_without_command_never_changes_files
+    self.assertEqual(rc, 2, output[-2500:])
+AssertionError: 0 != 2 :  있습니다. 실행할까요?
+
+  출력 리다이렉션     >> target.txt
+  현재 상태           있음 (파일, 16바이트)
+  실행하면            기존 내용은 그대로 두고, 끝에 출력을 덧붙입니다.
+
+이 확인 창은 보안 장치가 아닙니다. 실행하면 되돌릴 수 없는 변경일 수 있습니다.
+연습용 디렉터리(make lab 으로 만든 lab/)에서 실행하는 것을 권장합니다.
+
+[y] 실행    [n 또는 Esc] 취소
+(--yes 옵션으로 확인함)
+
+[실행 결과] ESR이 방금 실제로 실행해서 받은 값입니다. (고정 예시 아님)
+  걸린 시간           0.02초
+  현재 디렉터리       /tmp/esr-hardening-engine-qw1c52tq
+  첫 명령의 입력      /dev/null (빈 입력. 키보드 입력은 넘기지 않음)
+
+  표준 출력 (마지막 명령  의 출력) -> target.txt 파일 (>> 덧붙이기)
+      출력은 파일로 갔으므로 화면에는 보이지 않습니다. 내용은 cat target.txt 로 확인하세요.
+      실행 후 target.txt: 있음 (파일, 16바이트) (지금 확인한 값)
+  표준 오류 (echo value, 원래 메시지)
+      (없음)
+  표준 오류 (, 원래 메시지)
+      (없음)
+
+  종료 상태 (waitpid로 확인)
+    echo value          종료 코드 0 (성공)
+                        시그널 11(SIGSEGV)로 종료
+
+  안내
+  (덧붙일 안내 없음)
+  [4 연결 원리] 화면에서 이번 실행의 PID, fd 번호를 볼 수 있습니다.
+
+연결 원리   명령: echo value | >> target.txt
+데이터 흐름 (이번 명령의 구성 기준: 명령 2개, 파이프 1개)
+
+    /dev/null (빈 입력)
+        |  표준 입력(0)
+        v
+    +--------------------+
+    | 자식 1: echo value |  표준 오류(2) -> ESR (echo 오류 통로)
+    +--------------------+
+        |  표준 출력(1)
+        v
+    [ 파이프: 명령 연결 통로 ]
+        |  표준 입력(0)
+        v
+    +-------------------+
+    | 자식 2: (빈 명령) |  표준 오류(2) -> ESR ( 오류 통로)
+    +-------------------+
+        |  표준 출력(1)
+        v
+    [ 파일 target.txt ]  (>> : 마지막 자식이 끝에 덧붙이기로 open)
+
+  인자로 준 파일 이름은 명령에 글자로 전달될 뿐이고, 그 파일을 여는 것은 명령(자식) 자신입니다.
+  < , > , >> 의 파일은 반대로 ESR 코드가 fork 후 자식 안에서(exec 전에) 열어 0번이나 1번에 연결합니다. 명령은 파일 이름을 모르고 0번, 1번만 씁니다.
+  echo 의 표준 출력이 파이프를 지나  의 표준 입력이 됩니다.
+
+[실행 기록] ESR(부모 프로세스)이 이번 실행에서 직접 받은 값입니다.
+  부모가 pipe()를 호출한 직후 받은 fd 번호 (읽기 끝 / 쓰기 끝)
+    결과 수집 통로      3 / 4
+    echo 오류 통로      5 / 6
+     오류 통로          7 / 8
+    명령 연결 파이프    9 / 10
+    echo exec 보고 통로 11 / 12
+     exec 보고 통로     11 / 12
+    exec 보고 통로는 명령마다 만들고 바로 닫으므로 같은 번호가 다시 쓰일 수 있습니다.
+  fork() 반환값으로 받은 자식 PID
+    자식 1 (echo)       341
+    자식 2 ()           342
+  exec 확인 (부모가 exec 보고 통로에서 읽은 결과)
+    echo                오류 보고 없이 통로가 닫힘 -> dup2와 execvp가 성공했다고 판단
+                        오류 보고 없이 통로가 닫힘 -> 파일 열기, dup2, execvp가 성공했다고 판단
+  waitpid()로 받은 종료 상태
+    echo                정상 종료, 종료 코드 0
+                        시그널 11(SIGSEGV)로 종료
+  위 fd 번호는 부모 쪽 번호이며, 부모는 실행이 끝나기 전에 모두 닫았습니다.
+  < , > , >> 의 파일은 자식이 fork 후 직접 열기 때문에, 그 fd 번호는 부모(ESR)가 받지 않아 여기에 없습니다.
+  자식 안에서 dup2 후 0, 1, 2번이 된다는 것은 [일반 원리]이고, ESR이 자식 내부를 직접 관찰한 값은 아닙니다.
+
+[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]
+
+[정리 확인] 실행 1회, ESR의 열린 fd: 실행 전 3개, 실행 후 3개, 회수하지 않은 자식: 없음
+
+
+======================================================================
+FAIL: test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/src/tests/hardening_engine.py", line 97, in test_redirect_without_command_never_changes_files
+    self.assertEqual(rc, 2, output)
+AssertionError: 0 != 2 : 명령: > must-not-exist.txt
+판정 (설명 지원과 실행 허용은 따로 정합니다)
+  설명 판정           모든 부분을 설명했습니다.
+  실행 판정           실행할 수 있습니다. (명령 1개, 파이프 0개, 실행 전 확인 필요)
+  참고: 마지막 명령의 표준 출력은 must-not-exist.txt 파일로 가므로 화면(ESR)에는 보이지 않습니다. 실행 후 cat must-not-exist.txt 로 확인하세요.
+  참고: 파일을 만들거나 바꿀 수 있어, 실행 전에 확인을 받습니다.
+
+구성 설명
+  부분            종류            뜻
+  > must-not-exist.txt 리다이렉션 표준 출력(1번)을 must-not-exist.txt 파일로 보냅니다. 파일이 없으면 만들고, 이미 있으면 내용을 지우고 덮어씁니다. 출력은 화면에 보이지 않습니다. (실행 전 확인)
+
+이 명령 줄은 파일을 만들거나 바꿀 수 있습니다. 실행할까요?
+
+  출력 리다이렉션     > must-not-exist.txt
+  현재 상태           없음
+  실행하면            새 파일을 만들고 마지막 명령의 출력을 씁니다.
+
+이 확인 창은 보안 장치가 아닙니다. 실행하면 되돌릴 수 없는 변경일 수 있습니다.
+연습용 디렉터리(make lab 으로 만든 lab/)에서 실행하는 것을 권장합니다.
+
+[y] 실행    [n 또는 Esc] 취소
+(--yes 옵션으로 확인함)
+
+[실행 결과] ESR이 방금 실제로 실행해서 받은 값입니다. (고정 예시 아님)
+  걸린 시간           0.02초
+  현재 디렉터리       /tmp/esr-hardening-engine-qw1c52tq
+  첫 명령의 입력      /dev/null (빈 입력. 키보드 입력은 넘기지 않음)
+
+  표준 출력 (마지막 명령  의 출력) -> must-not-exist.txt 파일 (> 덮어쓰기)
+      출력은 파일로 갔으므로 화면에는 보이지 않습니다. 내용은 cat must-not-exist.txt 로 확인하세요.
+      실행 후 must-not-exist.txt: 있음 (파일, 0바이트) (지금 확인한 값)
+  표준 오류 (, 원래 메시지)
+      (없음)
+
+  종료 상태 (waitpid로 확인)
+                        시그널 11(SIGSEGV)로 종료
+
+  안내
+  (덧붙일 안내 없음)
+  [4 연결 원리] 화면에서 이번 실행의 PID, fd 번호를 볼 수 있습니다.
+
+연결 원리
+[3 구성/실행] 화면에서 명령을 입력하고 Enter로 분석하면,
+그 명령의 구성을 바탕으로 연결 그림을 보여 줍니다.
+예: cat input.txt | wc -l
+
+[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]
+
+[정리 확인] 실행 1회, ESR의 열린 fd: 실행 전 3개, 실행 후 3개, 회수하지 않은 자식: 없음
+
+
+----------------------------------------------------------------------
+Ran 6 tests in 16.227s
+
+FAILED (failures=28)

@@ -1,0 +1,23 @@
+python3 tests/hardening_engine.py
+test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) ... ok
+test_direct_runner_rejects_malformed_plans_before_side_effects (__main__.EngineHardening.test_direct_runner_rejects_malformed_plans_before_side_effects) ... ok
+test_empty_command_database_is_rejected (__main__.EngineHardening.test_empty_command_database_is_rejected) ... ok
+test_eof_does_not_disable_child_deadline (__main__.EngineHardening.test_eof_does_not_disable_child_deadline) ... ok
+test_exec_errors_exit127_fair_capture_and_cleanup_stay_distinct (__main__.EngineHardening.test_exec_errors_exit127_fair_capture_and_cleanup_stay_distinct) ... ok
+test_fifo_preexec_obeys_deadline (__main__.EngineHardening.test_fifo_preexec_obeys_deadline) ... ok
+test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 7.897s
+
+OK
+python3 tests/hardening_ui.py
+PASS f03
+PASS f04
+PASS f05
+PASS f06
+PASS f07
+PASS f11
+PASS f12
+PASS f13
+UI hardening: 8 PASS 0 FAIL

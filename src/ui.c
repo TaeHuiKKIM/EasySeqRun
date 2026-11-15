@@ -89,6 +89,7 @@ typedef struct {
 
     /* 설명 */
     int detail_index;
+    char detail_cmdline[MAX_INPUT_BYTES + 1]; /* selected search example, if any */
     int detail_more;
     int result_more;
 
@@ -435,8 +436,10 @@ static int edit_key(LineEdit *e, int is_fn, wint_t ch)
         return 1;
     }
     if (iswprint(ch)) {
-        if (e->len >= MAX_INPUT_BYTES)
+        if (e->len >= MAX_INPUT_BYTES) {
+            set_msg(ST_WARN, "입력은 최대 %d바이트입니다. (한글은 한 글자에 3바이트)", MAX_INPUT_BYTES);
             return 1;
+        }
         memmove(&e->buf[e->cur + 1], &e->buf[e->cur],
                 (size_t)(e->len - e->cur + 1) * sizeof(wchar_t));
         e->buf[e->cur] = (wchar_t)ch;
@@ -731,6 +734,16 @@ static void rebuild_run(void)
 
 static void rebuild_flow(void)
 {
+    char now[MAX_INPUT_BYTES * 4];
+    wide_to_utf8(app.cmdline.buf, app.cmdline.len, now, sizeof now);
+    if (app.analyzed && strcmp(now, app.an.input) != 0) {
+        Doc *d = &app.docs[SCR_FLOW];
+        doc_clear(d);
+        doc_add(d, ST_TITLE, "연결 원리");
+        doc_add(d, ST_WARN, "입력이 바뀌었습니다. [3 구성/실행]에서 명령을 확인하세요.");
+        doc_add_ind(d, ST_CODE, 2, "%s", now);
+        return;
+    }
     if (app.flow_detail)
         view_tui_flow_detail(&app.docs[SCR_FLOW], app.analyzed ? &app.an : NULL,
                              run_matches_analysis() ? &app.run : NULL);
@@ -1026,6 +1039,7 @@ static void go_screen(Screen s)
 {
     app.screen = s;
     app.show_help = 0;
+    if (s == SCR_FLOW) rebuild_flow();
 }
 
 static void do_search(void)
@@ -1034,6 +1048,14 @@ static void do_search(void)
     char *q = trim_in_place(app.query_utf8);
     memmove(app.query_utf8, q, strlen(q) + 1);
     if (app.query_utf8[0] == '\0') {
+        app.searched = 0;
+        app.nitems = 0;
+        app.selected = 0;
+        app.scroll[SCR_SEARCH] = 0;
+        app.editing[SCR_SEARCH] = 1;
+        memset(&app.so, 0, sizeof app.so);
+        if (app.tutorial_step == 2) app.tutorial_step = 1;
+        rebuild_search();
         set_msg(ST_WARN, "검색어를 입력하세요. 예: 복사, 줄 수, 정렬");
         return;
     }
@@ -1079,6 +1101,8 @@ static void load_into_run(const char *cmdline)
     go_screen(SCR_RUN);
     do_analyze();
 }
+
+static int scroll_key(int *scroll, int is_fn, wint_t ch);
 
 static int confirm_dialog(void)
 {
@@ -1133,6 +1157,8 @@ static int confirm_dialog(void)
             }
             continue;
         }
+        if (scroll_key(&app.overlay_scroll, r == KEY_CODE_YES, ch))
+            continue;
         if (r == OK && (ch == 'y' || ch == 'Y')) {
             answer = 1;
             break;
@@ -1267,11 +1293,14 @@ static void picker_open(int kind)
         const CommandInfo *c = &app.db->cmds[app.detail_index];
         char now[MAX_INPUT_BYTES * 4];
         current_cmdline_utf8(now, sizeof now);
-        const char *base = c->has_example ? c->ex.cmd : c->name;
-        if (app.analyzed && !strcmp(now, app.an.input) && app.an.nsegs == 1 &&
-            !app.an.has_redirect && !strcmp(app.an.segs[0].name, c->name)) base = now;
-        if (builder_init(&app.builder, c, base) < 0)
-            builder_init(&app.builder, c, c->name);
+        const char *base = app.detail_cmdline[0] ? app.detail_cmdline : c->has_example ? c->ex.cmd : c->name;
+        if (!app.detail_cmdline[0] && app.analyzed && !strcmp(now, app.an.input) && app.an.nsegs == 1 &&
+            !strcmp(app.an.segs[0].name, c->name)) base = now;
+        if (strpbrk(base, "|<>;&") || builder_init(&app.builder, c, base) < 0) {
+            app.picker = 0;
+            set_msg(ST_WARN, "이 명령은 옵션 창으로 가져올 수 없습니다. [3 구성/실행]에서 직접 수정하세요.");
+            return;
+        }
         edit_set_utf8(&app.picker_args, app.builder.args);
         for (int i = 0; i < c->nopts; i++) edit_set_utf8(&app.picker_values[i], app.builder.values[i]);
     }
@@ -1282,6 +1311,7 @@ static void picker_apply(void)
 {
     if (app.picker == 1) {
         app.detail_index = app.picker_selected;
+        app.detail_cmdline[0] = '\0';
         app.detail_more = 0; app.scroll[SCR_DETAIL] = 0;
         app.picker = 0;
         if (app.tutorial_step > 0 && app.tutorial_step < 3) app.tutorial_step = 3;
@@ -1503,7 +1533,8 @@ static void handle_key(int is_fn, wint_t ch)
     }
 
     if (is_fn && ch == KEY_F(2)) { picker_open(1); return; }
-    if (is_fn && ch == KEY_F(3) && app.screen == SCR_DETAIL) { picker_open(2); return; }
+    if (is_fn && ch == KEY_F(3) && app.screen == SCR_DETAIL &&
+        app.db->cmds[app.detail_index].nopts > 0) { picker_open(2); return; }
     /* 화면 이동: Tab / Shift+Tab 은 입력 중에도 동작 */
     if (!is_fn && ch == '\t') {
         go_screen((Screen)((app.screen + 1) % SCR_COUNT));
@@ -1609,6 +1640,9 @@ static void handle_key(int is_fn, wint_t ch)
                 if (app.tutorial_step > 0 && app.tutorial_step < 3) app.tutorial_step = 3;
                 app.detail_more = 0;
                 app.detail_index = app.items[app.selected].cmd_index;
+                const char *chosen = app.items[app.selected].cmdline;
+                copy_str(app.detail_cmdline, sizeof app.detail_cmdline,
+                         strcmp(chosen, app.db->cmds[app.detail_index].name) ? chosen : "");
                 app.scroll[SCR_DETAIL] = 0;
                 rebuild_detail();
                 go_screen(SCR_DETAIL);
@@ -1634,19 +1668,21 @@ static void handle_key(int is_fn, wint_t ch)
         int n = app.db->ncmds;
         if ((!is_fn && ch == 'n') || (is_fn && ch == KEY_RIGHT)) {
             app.detail_index = (app.detail_index + 1) % n;
+            app.detail_cmdline[0] = '\0';
             app.scroll[SCR_DETAIL] = 0;
             rebuild_detail();
             return;
         }
         if ((!is_fn && ch == 'p') || (is_fn && ch == KEY_LEFT)) {
             app.detail_index = (app.detail_index + n - 1) % n;
+            app.detail_cmdline[0] = '\0';
             app.scroll[SCR_DETAIL] = 0;
             rebuild_detail();
             return;
         }
         if ((!is_fn && (ch == 'r' || ch == 'R')) || enter) {
             const CommandInfo *c = &app.db->cmds[app.detail_index];
-            load_into_run(c->has_example ? c->ex.cmd : c->name);
+            load_into_run(app.detail_cmdline[0] ? app.detail_cmdline : c->has_example ? c->ex.cmd : c->name);
             return;
         }
         scroll_key(&app.scroll[SCR_DETAIL], is_fn, ch);

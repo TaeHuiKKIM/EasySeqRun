@@ -1,0 +1,9 @@
+EMPTY_EXEC_PLAN > -1
+EMPTY_EXEC_PLAN < -n
+EMPTY_EXEC_PLAN >> wc
+EMPTY_EXEC_PLAN < cp
+EMPTY_EXEC_PLAN >>  bad
+EMPTY_EXEC_PLAN < input.txt
+EMPTY_EXEC_PLAN < wc
+EMPTY_EXEC_PLAN >> 한글
+AUDIT combos=257 randomized=50000 analyses=50257 accepted_random=1845 empty_command_violations=194

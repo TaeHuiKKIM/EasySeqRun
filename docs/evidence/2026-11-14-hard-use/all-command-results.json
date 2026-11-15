@@ -1,0 +1,86 @@
+[
+  {
+    "command": "ls",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "cat",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "wc",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "grep",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "sort",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "head",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "cp",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "mv",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "mkdir",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "seq",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "pwd",
+    "options_dialog": false,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "echo",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "tail",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "uniq",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "cut",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "command": "touch",
+    "options_dialog": true,
+    "analyzed_without_execution": true
+  },
+  {
+    "limit_ascii_warning": false,
+    "limit_hangul_warning": true
+  }
+]

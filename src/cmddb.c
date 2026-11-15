@@ -271,6 +271,8 @@ int cmddb_load(CommandDB *db, const char *path, char *err, size_t errlen)
     }
 
     /* ---- 모두 읽은 뒤 확인 ---- */
+    if (db->ncmds == 0)
+        ERR("등록된 명령어가 없습니다. [command] 블록이 하나 이상 필요합니다");
     for (int i = 0; i < db->ncmds; i++) {
         CommandInfo *c = &db->cmds[i];
         lineno = 0;

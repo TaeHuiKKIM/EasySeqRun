@@ -119,7 +119,10 @@ static void report_and_exit(int report_fd, FailStage stage, int exit_code)
     ExecReport rep;
     rep.stage = (int)stage;
     rep.err = errno;
-    ssize_t w = write(report_fd, &rep, sizeof rep);
+    ssize_t w;
+    do {
+        w = write(report_fd, &rep, sizeof rep);
+    } while (w < 0 && errno == EINTR);
     (void)w; /* 쓰기마저 실패하면 더 할 수 있는 일이 없다 */
     _exit(exit_code);
 }
@@ -220,14 +223,14 @@ static int make_pipe(int fds[2], const char *what, RunResult *res)
     return 0;
 }
 
-/* 자식이 끝날 때까지 기다려 회수하고 종료 상태를 해석한다. */
-static void wait_child(ProcRecord *p)
+/* 감시 중에는 WNOHANG, 강제 종료 후 마지막 정리에서만 0으로 기다린다. */
+static void wait_child(ProcRecord *p, int flags)
 {
     if (p->pid <= 0 || p->reaped)
         return;
     int status;
     for (;;) {
-        pid_t w = waitpid(p->pid, &status, 0);
+        pid_t w = waitpid(p->pid, &status, flags);
         if (w == p->pid)
             break;
         if (w < 0 && errno == EINTR)
@@ -256,7 +259,7 @@ static void kill_live_children(RunResult *res)
     }
 }
 
-/* fork 직후 부모가 exec 보고 통로를 읽어 exec 성공 여부를 확인한다.
+/* poll이 읽을 수 있다고 알린 exec 보고 통로에서만 호출한다.
  * 보고 통로의 쓰기 끝에는 FD_CLOEXEC(exec 하면 자동으로 닫힘)를 걸어 두었다.
  *   - exec 성공: 쓰기 끝이 자동으로 닫힘 -> read()가 0(EOF)을 돌려줌
  *   - exec 실패: 자식이 ExecReport를 씀  -> read()가 그 크기를 돌려줌
@@ -270,7 +273,7 @@ static void read_exec_report(int report_rd, ProcRecord *p)
     } while (n < 0 && errno == EINTR);
 
     if (n == 0) {
-        p->exec_check = EXEC_OK;
+        p->exec_check = p->killed_by_esr ? EXEC_UNCONFIRMED : EXEC_OK;
     } else if (n == (ssize_t)sizeof rep) {
         p->exec_check = EXEC_FAILED;
         p->fail_stage = (FailStage)rep.stage;
@@ -283,7 +286,6 @@ static void read_exec_report(int report_rd, ProcRecord *p)
 int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
 {
     memset(res, 0, sizeof *res);
-    res->ncmds = plan->ncmds;
     res->timeout_sec = timeout_sec;
     res->fd_out[0] = res->fd_out[1] = -1;
     res->fd_link[0] = res->fd_link[1] = -1;
@@ -294,6 +296,26 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
         res->proc[i].fd_report[0] = res->proc[i].fd_report[1] = -1;
     }
     long long start = now_ms();
+
+    /* parser 밖에서 호출해도 빈 argv로 파일을 열거나 배열을 넘지 않는다. */
+    int valid = plan && plan->ncmds >= 1 && plan->ncmds <= MAX_PIPELINE_CMDS && timeout_sec > 0;
+    if (valid) {
+        for (int i = 0; i < plan->ncmds; i++)
+            if (plan->nwords[i] < 1 || plan->nwords[i] > MAX_WORDS_PER_CMD ||
+                !plan->words[i][0][0])
+                valid = 0;
+    }
+    if (!valid) {
+        res->setup_failed = 1;
+        snprintf(res->setup_error, sizeof res->setup_error, "실행 계획에 유효한 명령이 없습니다.");
+        res->elapsed_ms = now_ms() - start;
+        return -1;
+    }
+    res->ncmds = plan->ncmds;
+    long long deadline = start + (long long)timeout_sec * 1000;
+    int report_rd[MAX_PIPELINE_CMDS];
+    for (int i = 0; i < MAX_PIPELINE_CMDS; i++)
+        report_rd[i] = -1;
 
     /* execvp에 넘길 argv 배열 (마지막은 NULL) */
     char *argv[MAX_PIPELINE_CMDS][MAX_WORDS_PER_CMD + 1];
@@ -331,10 +353,17 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
         if (make_pipe(report, "exec 보고 통로", res) < 0)
             break;
         /* 쓰기 끝: exec 성공 시 자동으로 닫히도록. 읽기 끝: 자식에게 필요 없음. */
-        fcntl(report[WRITE_END], F_SETFD, FD_CLOEXEC);
-        fcntl(report[READ_END], F_SETFD, FD_CLOEXEC);
         p->fd_report[0] = report[0];
         p->fd_report[1] = report[1];
+        if (fcntl(report[WRITE_END], F_SETFD, FD_CLOEXEC) < 0 ||
+            fcntl(report[READ_END], F_SETFD, FD_CLOEXEC) < 0) {
+            snprintf(res->setup_error, sizeof res->setup_error,
+                     "fcntl() 실패 (exec 보고 통로): %s", strerror(errno));
+            res->setup_failed = 1;
+            close(report[0]);
+            close(report[1]);
+            break;
+        }
 
         pid_t pid = fork();
         if (pid < 0) {
@@ -348,6 +377,8 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
         if (pid == 0) {
             /* ===== 여기부터는 자식 프로세스 ===== */
             close(report[READ_END]);
+            for (int k = 0; k < i; k++)
+                close_fd(&report_rd[k]);
             child_setup_and_exec(i, plan, &ps, report[WRITE_END], argv[i]);
             /* 돌아오지 않음 */
         }
@@ -355,8 +386,10 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
         p->pid = pid;
         /* 부모가 쓰기 끝을 닫아야, exec 후 자식 쪽 쓰기 끝이 닫혔을 때 EOF가 온다 */
         close(report[WRITE_END]);
-        read_exec_report(report[READ_END], p);
-        close(report[READ_END]);
+        report_rd[i] = report[READ_END];
+        p->exec_check = EXEC_UNCONFIRMED;
+        /* FIFO open도 막힐 수 있으므로 여기서는 보고를 기다리지 않는다.
+         * 아래 poll에서 출력과 exec 보고, 자식 종료를 같은 기한으로 감시한다. */
         /* exec가 실패해도 다음 명령은 그대로 실행한다. bash도 파이프라인의
          * 각 명령을 따로 실행하므로, 실제 터미널과 같은 결과를 보여 주기 위해서다. */
     }
@@ -379,16 +412,17 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
     close_fd(&ps.link[READ_END]);
     close_fd(&ps.link[WRITE_END]);
 
-    /* ---- 4단계: 출력 읽기 (poll) ----
-     * 결과 수집 통로 하나와 오류 통로 두 개를 동시에 지켜본다.
+    /* ---- 4단계: 출력/exec 보고/자식 종료를 같은 기한으로 감시 (poll) ----
+     * 결과 수집 통로 하나와 오류/exec 보고 통로를 동시에 지켜본다.
      * 한 통로만 끝까지 read()로 기다리면, 그동안 다른 통로가 가득 차서
      * (파이프 버퍼는 보통 64KiB) 자식이 쓰기에서 멈추고, 부모는 자식을
      * 기다리는 교착 상태가 될 수 있다. poll은 "지금 읽을 수 있는 통로"를
      * 알려 주므로 준비된 통로부터 조금씩 읽어 모두 비울 수 있다. */
-    struct pollfd pfd[1 + MAX_PIPELINE_CMDS];
-    Capture *target[1 + MAX_PIPELINE_CMDS];
-    size_t keep_max[1 + MAX_PIPELINE_CMDS];
-    int *owner_fd[1 + MAX_PIPELINE_CMDS];
+    struct pollfd pfd[1 + 2 * MAX_PIPELINE_CMDS];
+    Capture *target[1 + 2 * MAX_PIPELINE_CMDS];
+    size_t keep_max[1 + 2 * MAX_PIPELINE_CMDS];
+    int *owner_fd[1 + 2 * MAX_PIPELINE_CMDS];
+    ProcRecord *report_target[1 + 2 * MAX_PIPELINE_CMDS] = {0};
     int nfds = 0;
 
     pfd[nfds].fd = ps.out[READ_END];
@@ -403,14 +437,27 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
         owner_fd[nfds] = &ps.err[i][READ_END];
         nfds++;
     }
+    for (int i = 0; i < plan->ncmds; i++) {
+        pfd[nfds].fd = report_rd[i];
+        owner_fd[nfds] = &report_rd[i];
+        report_target[nfds] = &res->proc[i];
+        nfds++;
+    }
     for (int k = 0; k < nfds; k++)
         pfd[k].events = POLLIN;
 
-    long long deadline = start + (long long)timeout_sec * 1000;
     int open_count = nfds;
     char buf[READ_CHUNK];
 
-    while (open_count > 0) {
+    for (;;) {
+        int live_count = 0;
+        for (int i = 0; i < res->ncmds; i++) {
+            wait_child(&res->proc[i], WNOHANG);
+            if (res->proc[i].pid > 0 && !res->proc[i].reaped)
+                live_count++;
+        }
+        if (open_count == 0 && live_count == 0)
+            break;
         long long remaining = deadline - now_ms();
         if (remaining <= 0) {
             /* 시간 초과: 남은 자식을 강제로 끝낸다. 회수는 5단계에서 한다. */
@@ -418,7 +465,10 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
             kill_live_children(res);
             break;
         }
-        int r = poll(pfd, (nfds_t)nfds, (int)remaining);
+        /* 출력 EOF 뒤 살아 있는 자식도 살핀다. fd가 모두 닫혀도
+         * blocking waitpid로 빠지지 않고, 최대 20ms마다 종료를 확인한다. */
+        int wait_ms = remaining > 20 ? 20 : (int)remaining;
+        int r = poll(pfd, (nfds_t)nfds, wait_ms);
         if (r < 0) {
             if (errno == EINTR)
                 continue; /* 화면 크기 변경(SIGWINCH) 등 시그널로 중단됨 */
@@ -431,6 +481,13 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
         for (int k = 0; k < nfds; k++) {
             if (pfd[k].fd < 0 || pfd[k].revents == 0)
                 continue;
+            if (report_target[k]) {
+                read_exec_report(pfd[k].fd, report_target[k]);
+                close_fd(owner_fd[k]);
+                pfd[k].fd = -1;
+                open_count--;
+                continue;
+            }
             /* POLLHUP(쓰는 쪽이 모두 닫힘)도 read()로 확인한다:
              * 남은 데이터가 있으면 읽히고, 없으면 0(EOF)이 나온다. */
             ssize_t n = read(pfd[k].fd, buf, sizeof buf);
@@ -447,12 +504,14 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
 cleanup:
     /* 아직 열려 있는 부모 쪽 fd를 모두 닫는다 (오류 경로 포함). */
     pipeset_close_all(&ps);
+    for (int i = 0; i < MAX_PIPELINE_CMDS; i++)
+        close_fd(&report_rd[i]);
 
     /* ---- 5단계: 만든 자식을 하나씩 모두 회수 ----
      * waitpid(pid, ...)는 "그 PID 하나"만 기다린다. 자식이 둘이면 두 번 불러야
      * 둘 다 회수되고, 회수하지 않은 자식은 좀비로 남는다. */
     for (int i = 0; i < res->ncmds; i++)
-        wait_child(&res->proc[i]);
+        wait_child(&res->proc[i], 0);
 
     res->elapsed_ms = now_ms() - start;
     return res->setup_failed ? -1 : 0;

@@ -1,0 +1,32 @@
+[
+  {
+    "case": "empty",
+    "returncode": 0,
+    "message": "명령어 0개, 키워드 0개, 실행 허용 16개를 읽었습니다.\n"
+  },
+  {
+    "case": "keywordonly",
+    "returncode": 0,
+    "message": "명령어 0개, 키워드 1개, 실행 허용 16개를 읽었습니다.\n"
+  },
+  {
+    "case": "invalidutf",
+    "returncode": 1,
+    "message": "esr: 명령어 데이터 오류: /tmp/esr-data-audit-f7e_nch_/data/commands.txt:1: UTF-8이 아닌 글자가 있습니다\n"
+  },
+  {
+    "case": "duplicate-command",
+    "returncode": 1,
+    "message": "esr: 명령어 데이터 오류: /tmp/esr-data-audit-f7e_nch_/data/commands.txt:458: 명령어 ls 가 두 번 등록되었습니다\n"
+  },
+  {
+    "case": "bad-value",
+    "returncode": 1,
+    "message": "esr: 명령어 데이터 오류: /tmp/esr-data-audit-f7e_nch_/data/commands.txt:45: reads_stdin 은 yes 또는 no 입니다\n"
+  },
+  {
+    "case": "empty-data-tui",
+    "exit": "139\n",
+    "capture": "bash: line 1:  4531 Segmentation fault      (core dumped) /src/esr -d /tmp/esr-data-audit-f7e_nch_/d\nata\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+  }
+]

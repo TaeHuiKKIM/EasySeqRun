@@ -26,7 +26,7 @@ HDRS := $(wildcard src/*.h)
 
 HELPERS := tests/bin/esr_exit127 tests/bin/esr_bigboth tests/bin/esr_feature_check
 
-.PHONY: all clean lab run test tui-test mouse-test feature-test helpers
+.PHONY: all clean lab run test tui-test mouse-test feature-test hardening-test helpers
 
 all: esr
 
@@ -68,6 +68,11 @@ tests/bin/esr_feature_check: tests/feature_check.c src/builder.c src/cmddb.c src
 feature-test: esr tests/bin/esr_feature_check
 	tests/bin/esr_feature_check data/commands.txt
 	python3 tests/discovery_check.py
+
+# Audited failure paths, then real-terminal UI regressions (run sequentially).
+hardening-test: esr
+	python3 tests/hardening_engine.py
+	python3 tests/hardening_ui.py
 
 tui-test: esr
 	tests/tui_check.sh

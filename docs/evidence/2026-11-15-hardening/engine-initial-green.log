@@ -1,0 +1,11 @@
+test_cli_numbers_require_whole_decimal_in_range (__main__.EngineHardening.test_cli_numbers_require_whole_decimal_in_range) ... ok
+test_empty_command_database_is_rejected (__main__.EngineHardening.test_empty_command_database_is_rejected) ... ok
+test_eof_does_not_disable_child_deadline (__main__.EngineHardening.test_eof_does_not_disable_child_deadline) ... ok
+test_exec_errors_exit127_fair_capture_and_cleanup_stay_distinct (__main__.EngineHardening.test_exec_errors_exit127_fair_capture_and_cleanup_stay_distinct) ... ok
+test_fifo_preexec_obeys_deadline (__main__.EngineHardening.test_fifo_preexec_obeys_deadline) ... ok
+test_redirect_without_command_never_changes_files (__main__.EngineHardening.test_redirect_without_command_never_changes_files) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 6.446s
+
+OK

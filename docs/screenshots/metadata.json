@@ -1,0 +1,22 @@
+{
+  "captured_date_kst": "2026-11-15",
+  "source_base": "53f175d494bf92522576d6047850c8724d06e6f1",
+  "source_state": "14-item hardening working tree; same source later committed with these captures",
+  "runtime": "Ubuntu 24.04.5 Docker; actual /src/esr (ncursesw), sample/ fixtures",
+  "capture": "Browser screenshot of live ttyd 1.7.4 / xterm.js PTY; direct JPEG bytes, no offline ANSI rerender or generated mockup",
+  "font_size_client": 30,
+  "files": {
+    "options.jpg": {
+      "bytes": 91117,
+      "sha256": "645e95b383d24238be24116afca89066726d187d228c6c9c99fdbdee6421aa04"
+    },
+    "run.jpg": {
+      "bytes": 81999,
+      "sha256": "5acff40bfba53da802eda7230b95560a4545f2ea088cc05a63c12bc096dc7f4d"
+    },
+    "search.jpg": {
+      "bytes": 114310,
+      "sha256": "5737a7f5db03fe8aaadd3f7279d7faf2734180e33dafb55ba9c5aa1b97aaf1ec"
+    }
+  }
+}

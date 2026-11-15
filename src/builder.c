@@ -47,7 +47,14 @@ int builder_init(CommandBuilder *b, const CommandInfo *cmd, const char *base)
             continue;
         }
         int idx = option_index(cmd, token);
-        if (idx >= 0) {
+        if (cmd->numeric_opt && token[0] == '-' && token[1] &&
+            strspn(token + 1, "0123456789") == strlen(token + 1)) {
+            idx = option_index(cmd, "-n");
+            if (idx < 0) return -1;
+            builder_select(b, idx, 0);
+            builder_select(b, idx, 1);
+            snprintf(b->values[idx], sizeof b->values[idx], "%s", token + 1);
+        } else if (idx >= 0) {
             builder_select(b, idx, 0);
             builder_select(b, idx, 1);
             if (cmd->opts[idx].value_name) {

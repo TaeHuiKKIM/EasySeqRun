@@ -9,6 +9,7 @@
 #include "util.h"
 
 #include <fcntl.h>
+#include <errno.h>
 #include <getopt.h>
 #include <langinfo.h>
 #include <locale.h>
@@ -56,6 +57,23 @@ static void ensure_std_fds(void)
             }
         }
     }
+}
+
+/* 숫자 일부만 받아들이는 atoi 대신, 부호/공백 없는 십진수 전체를 검사한다. */
+static int parse_positive_int(const char *text, int maximum, int *value)
+{
+    if (!text[0])
+        return -1;
+    for (const char *p = text; *p; p++)
+        if (*p < '0' || *p > '9')
+            return -1;
+    errno = 0;
+    char *end;
+    long parsed = strtol(text, &end, 10);
+    if (errno == ERANGE || *end || parsed < 1 || parsed > maximum)
+        return -1;
+    *value = (int)parsed;
+    return 0;
 }
 
 int main(int argc, char **argv)
@@ -108,8 +126,7 @@ int main(int argc, char **argv)
         case 'd': data_dir = optarg; break;
         case 'a': allow_path = optarg; break;
         case 't':
-            opt.timeout_sec = atoi(optarg);
-            if (opt.timeout_sec < 1 || opt.timeout_sec > 600) {
+            if (parse_positive_int(optarg, 600, &opt.timeout_sec) < 0) {
                 fprintf(stderr, "esr: -t 는 1~600초입니다\n");
                 return 1;
             }
@@ -129,8 +146,7 @@ int main(int argc, char **argv)
         case O_YES:     opt.yes = 1; break;
         case O_RAW:     opt.raw = 1; break;
         case O_REPEAT:
-            opt.repeat = atoi(optarg);
-            if (opt.repeat < 1 || opt.repeat > 10000) {
+            if (parse_positive_int(optarg, 10000, &opt.repeat) < 0) {
                 fprintf(stderr, "esr: --repeat 는 1~10000 입니다\n");
                 return 1;
             }

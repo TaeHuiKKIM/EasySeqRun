@@ -1,0 +1,9 @@
+FAIL f03 F03 long stdout was silently truncated
+FAIL f04 Missing '명령> head -n 12 input.txt'
+FAIL f05 Missing '명령> echo 추가한줄 >> memo.txt'
+FAIL f06 F06 PageDown does not move confirmation
+FAIL f07 F07 old pipeline still shown beside new input
+FAIL f11 F11 empty search kept old results
+FAIL f12 F12 pwd opened empty options
+FAIL f13 Missing '최대 256바이트'
+UI hardening: 0 PASS 8 FAIL

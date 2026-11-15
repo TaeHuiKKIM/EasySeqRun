@@ -651,7 +651,7 @@ static void add_runtime_record(Doc *d, const Analysis *a, const RunResult *r)
         snprintf(v, sizeof v, "%d / %d", r->proc[i].fd_report[0], r->proc[i].fd_report[1]);
         kv(d, ST_NORMAL, 4, k, v);
     }
-    doc_add_ind(d, ST_DIM, 4, "exec 보고 통로는 명령마다 만들고 바로 닫으므로 같은 번호가 다시 쓰일 수 있습니다.");
+    doc_add_ind(d, ST_DIM, 4, "exec 보고 통로는 명령마다 따로 만들고 출력 통로와 함께 감시한 뒤 닫습니다.");
 
     doc_add_ind(d, ST_LABEL, 2, "fork() 반환값으로 받은 자식 PID");
     for (int i = 0; i < r->ncmds; i++) {
@@ -745,10 +745,9 @@ static void add_theory(Doc *d, const Analysis *a)
         doc_add_ind(d, ST_NORMAL, 4, "자식: %s을 open 한다. (실패하면 보고 통로로 알리고 종료 코드 1)", what);
     }
     doc_add_ind(d, ST_NORMAL, 4, "자식: dup2로 0, 1, 2번을 연결하고, 원래 fd를 모두 close 한 뒤 execvp.");
-    doc_add_ind(d, ST_NORMAL, 4, "부모: exec 보고 통로를 읽어 exec 성공 여부를 확인한다.");
     doc_add_ind(d, ST_NORMAL, 2, "3. 부모: 자식에게 넘긴 쓰기 끝%s을 close 한다.",
                 two ? "과 명령 연결 파이프 양쪽 끝" : "");
-    doc_add_ind(d, ST_NORMAL, 2, "4. 부모: poll()로 준비된 통로부터 read() 해 출력과 오류를 모은다.");
+    doc_add_ind(d, ST_NORMAL, 2, "4. 부모: poll()로 exec 보고, 출력과 오류를 함께 읽으며 자식 종료와 시간 제한을 감시한다.");
     doc_add_ind(d, ST_NORMAL, 2, "5. 부모: 자식마다 waitpid()를 불러 회수하고 종료 상태를 확인한다.");
     doc_add_ind(d, ST_DIM, 2, "exec 이후 cat, wc 내부에서 일어나는 일은 ESR이 추적하지 않습니다.");
 }
@@ -1018,8 +1017,7 @@ void view_tui_result(Doc *d, const CommandDB *db, const Analysis *a,
         if (line->style == ST_DIM && (strstr(line->text, "(덧붙일 안내 없음)") ||
             strstr(line->text, "[4 연결 원리] 화면에서"))) continue;
         if (keep) {
-            doc_add(d, line->style, "%s", line->text);
-            d->lines[d->n - 1].cont_indent = line->cont_indent;
+            doc_copy_line(d, line);
         }
     }
     if (r->setup_failed) doc_add(d, ST_BAD, "실행 준비 오류: %s", r->setup_error);

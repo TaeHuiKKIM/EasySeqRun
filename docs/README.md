@@ -24,3 +24,10 @@
 [test-results](test-results/README.md)는 원본 기록이며 [ui-qa-2026-11-11](ui-qa-2026-11-11/)은 후속 검증 로그다. 새 검증으로 혼동하지 않는다.
 
 최신 기능: [부분 검색·목록·옵션 선택](changes/2026-11-11-search-catalog-options.md). 검색은 `src/cmddb.c`, 단일 명령 구성은 `src/builder.c`, 화면 이벤트는 `src/ui.c`를 본다. [해당 검증 자료](evidence/2026-11-11-discovery/README.md)는 원본 ZIP 로그와 구분한다.
+
+수정 전 소스 감사: [2026-11-14 강한 사용·예외 경로 감사](troubleshooting/2026-11-14-hard-use-audit.md). 기존 검사 통과와 별개로 미해결 문제가 재현되었으며 제품 수정 전 결과다.
+
+[2026-11-15 병합본 재확인](troubleshooting/2026-11-15-merged-audit-recheck.md): 당시 main 53f175d에서 기존 14항목 유지, 연결 원리 상세 가독성은 별도 개선 확인.
+
+현재 후속 상태: [14항목 수정/검증 완료](troubleshooting/2026-11-15-hardening-fixes.md), [새 변경 기록](changes/2026-11-15-fourteen-fixes.md), [최종 로그/리뷰](evidence/2026-11-15-hardening/README.md), [실제 실행 사진](screenshots/README.md).
+현재 사용법은 프로젝트 README로 모으고 이전 긴 명세는 [버전 보관본](history/readme-before-hardening-53f175d.md)으로 구분했다.
