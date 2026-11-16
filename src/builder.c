@@ -55,6 +55,7 @@ int builder_init(CommandBuilder *b, const CommandInfo *cmd, const char *base)
             builder_select(b, idx, 1);
             snprintf(b->values[idx], sizeof b->values[idx], "%s", token + 1);
         } else if (idx >= 0) {
+            if (!strcmp(cmd->name, "cut") && b->on[idx]) return -1;
             builder_select(b, idx, 0);
             builder_select(b, idx, 1);
             if (cmd->opts[idx].value_name) {
@@ -68,6 +69,7 @@ int builder_init(CommandBuilder *b, const CommandInfo *cmd, const char *base)
                 char flag[3] = {'-', token[k], 0};
                 idx = option_index(cmd, flag);
                 if (idx < 0) return -1;
+                if (!strcmp(cmd->name, "cut") && b->on[idx]) return -1;
                 builder_select(b, idx, 0);
                 builder_select(b, idx, 1);
                 if (cmd->opts[idx].value_name) {
@@ -112,6 +114,17 @@ int builder_build(const CommandBuilder *b, char *out, size_t size, char *err, si
             const char *v = b->values[i];
             if (!*v || !safe_text(v, 0)) {
                 snprintf(err, errsize, "%s 값은 공백 없는 한 단어로 입력하세요.", b->cmd->opts[i].name); return -1;
+            }
+            if (!strcmp(b->cmd->name, "head") || !strcmp(b->cmd->name, "tail")) {
+                const char *number = (*v == '+' || *v == '-') ? v + 1 : v;
+                const char *end = number;
+                while (isdigit((unsigned char)*end)) end++;
+                int suffix_ok = !*end || (strchr("bBkKmMgGtTpPeEzZyYrRqQ", *end) &&
+                    (!end[1] || !strcmp(end + 1, "B") || !strcmp(end + 1, "iB")));
+                if (end == number || !suffix_ok) {
+                    snprintf(err, errsize, "%s 값은 숫자로 시작해야 합니다. 예: 2, +2, -2", b->cmd->opts[i].name);
+                    return -1;
+                }
             }
             words++;
             if (append_word(out, size, v) < 0) goto too_long;

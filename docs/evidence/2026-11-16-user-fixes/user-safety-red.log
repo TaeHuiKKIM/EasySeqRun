@@ -1,0 +1,15 @@
+FAIL paste assertion
+FAIL race assertion
+FAIL reopen Missing '명령> wc -w fruits.txt'
+FAIL duplicate assertion
+FAIL tutorial Missing '완료 |'
+FAIL stale assertion
+FAIL failure assertion
+FAIL value assertion
+FAIL preview Missing '…'
+FAIL explain cut -d, -f1 input.txt
+FAIL explain tail -n+2 input.txt
+FAIL explain head -n-1 input.txt
+FAIL explain echo input.txt > input.txt
+FAIL strict
+Failures: 14

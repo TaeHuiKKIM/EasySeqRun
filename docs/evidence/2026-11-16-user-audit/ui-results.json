@@ -1,0 +1,58 @@
+[
+  {
+    "case": "paste",
+    "observed": {
+      "file_created_without_separate_confirmation": true
+    }
+  },
+  {
+    "case": "race",
+    "observed": {
+      "input_after": ""
+    }
+  },
+  {
+    "case": "cut",
+    "observed": {
+      "rewritten": "명령> cut -f 2 scores.txt",
+      "native": 1
+    }
+  },
+  {
+    "case": "grep-tutorial",
+    "observed": {
+      "tutorial_says_fix_error": true,
+      "not_error_explained": true,
+      "complete": false
+    }
+  },
+  {
+    "case": "option-reopen",
+    "observed": "명령> wc -w input.txt"
+  },
+  {
+    "case": "flow-failure",
+    "observed": {
+      "normal_exit_label": false
+    }
+  },
+  {
+    "case": "option-value",
+    "observed": {
+      "invalid_number_allowed": true
+    }
+  },
+  {
+    "case": "stale-result",
+    "observed": {
+      "old_result_visible": true,
+      "dirty_warning": true
+    }
+  },
+  {
+    "case": "extreme-resize",
+    "observed": {
+      "recovered": true
+    }
+  }
+]

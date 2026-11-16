@@ -35,6 +35,7 @@ static void usage(FILE *f)
         "  esr --run \"명령 줄\"          분석 후 실행 (실행 결과와 실행 기록 출력)\n"
         "        --yes                  확인이 필요한 명령도 실행\n"
         "        --raw                  실행한 명령의 표준 출력만 그대로 출력\n"
+        "        --strict               명령 오류와 종료 상태 전달 (--raw와 함께 사용 가능)\n"
         "        --repeat N             N번 실행한 뒤 fd와 자식 정리 상태 확인\n"
         "  esr --flow \"명령 줄\"         연결 원리 화면 내용 (실행하지 않음)\n"
         "  esr --check                  데이터 파일 검사\n"
@@ -99,7 +100,7 @@ int main(int argc, char **argv)
 
     enum {
         O_SEARCH = 1000, O_SHOW, O_EXPLAIN, O_RUN, O_FLOW, O_CHECK, O_LIST,
-        O_EXCMD, O_EXOUT, O_EXFILE, O_EXIN, O_YES, O_RAW, O_REPEAT
+        O_EXCMD, O_EXOUT, O_EXFILE, O_EXIN, O_YES, O_RAW, O_REPEAT, O_STRICT
     };
     static const struct option longopts[] = {
         { "search",        required_argument, NULL, O_SEARCH },
@@ -114,6 +115,7 @@ int main(int argc, char **argv)
         { "example-file",  required_argument, NULL, O_EXFILE },
         { "example-in",    required_argument, NULL, O_EXIN },
         { "yes",           no_argument,       NULL, O_YES },
+        { "strict",        no_argument,       NULL, O_STRICT },
         { "raw",           no_argument,       NULL, O_RAW },
         { "repeat",        required_argument, NULL, O_REPEAT },
         { "help",          no_argument,       NULL, 'h' },
@@ -144,6 +146,7 @@ int main(int argc, char **argv)
         case O_EXFILE:  opt.action = CLI_EX_FILE; opt.arg = optarg; break;
         case O_EXIN:    opt.action = CLI_EX_IN;   opt.arg = optarg; break;
         case O_YES:     opt.yes = 1; break;
+        case O_STRICT:  opt.strict = 1; break;
         case O_RAW:     opt.raw = 1; break;
         case O_REPEAT:
             if (parse_positive_int(optarg, 10000, &opt.repeat) < 0) {

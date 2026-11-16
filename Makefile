@@ -26,7 +26,7 @@ HDRS := $(wildcard src/*.h)
 
 HELPERS := tests/bin/esr_exit127 tests/bin/esr_bigboth tests/bin/esr_feature_check
 
-.PHONY: all clean lab run test tui-test mouse-test feature-test hardening-test helpers
+.PHONY: all clean lab run test tui-test mouse-test feature-test hardening-test user-safety-test helpers
 
 all: esr
 
@@ -73,6 +73,10 @@ feature-test: esr tests/bin/esr_feature_check
 hardening-test: esr
 	python3 tests/hardening_engine.py
 	python3 tests/hardening_ui.py
+
+user-safety-test: esr
+	python3 tests/user_safety_check.py
+	python3 tests/output_guard_check.py
 
 tui-test: esr
 	tests/tui_check.sh

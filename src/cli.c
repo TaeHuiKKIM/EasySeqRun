@@ -56,6 +56,10 @@ static int do_run(const CommandDB *db, const AllowList *al, const CliOptions *op
         print_doc(&d);
     }
     if (!a.can_run) {
+        if (opt->raw && opt->strict) {
+            if (a.fatal) fprintf(stderr, "esr: %s\n", a.fatal_msg);
+            for (int i = 0; i < a.nreasons; i++) fprintf(stderr, "esr: %s\n", a.reasons[i]);
+        }
         doc_free(&d);
         return 2;
     }
@@ -86,6 +90,10 @@ static int do_run(const CommandDB *db, const AllowList *al, const CliOptions *op
     for (int k = 0; k < repeat; k++) {
         if (k > 0)
             runner_free(&r);
+        if (k > 0) {
+            analyze_command(db, al, opt->arg, &a);
+            if (!a.can_run) { doc_free(&d); return 2; }
+        }
         rc = runner_run(&a.plan, opt->timeout_sec, &r);
     }
     int fds_after = count_open_fds();
@@ -106,9 +114,25 @@ static int do_run(const CommandDB *db, const AllowList *al, const CliOptions *op
                "회수하지 않은 자식: %s\n",
                repeat, fds_before, fds_after, leftover_children());
     }
+    int status = rc == 0 ? 0 : 4;
+    if (opt->strict) {
+        for (int i = 0; i < r.ncmds; i++) {
+            const ProcRecord *p = &r.proc[i];
+            if (opt->raw && p->err.len) fwrite(p->err.data, 1, p->err.len, stderr);
+            if (opt->raw && p->exec_check == EXEC_FAILED)
+                fprintf(stderr, "esr: %s: %s\n", fail_stage_name(p->fail_stage), strerror(p->fail_errno));
+            if (p->exited && p->exit_code) status = p->exit_code;
+            else if (p->signaled) status = 128 + p->signo;
+        }
+        if (r.timed_out) {
+            status = 124;
+            if (opt->raw) fprintf(stderr, "esr: 시간 제한으로 종료했습니다.\n");
+        }
+        if (r.setup_failed) { status = 4; if (opt->raw) fprintf(stderr, "esr: %s\n", r.setup_error); }
+    }
     runner_free(&r);
     doc_free(&d);
-    return rc == 0 ? 0 : 4;
+    return status;
 }
 
 int cli_main(const CommandDB *db, const AllowList *al, const CliOptions *opt)

@@ -1,0 +1,9 @@
+paste {'file_created_without_separate_confirmation': True}
+race {'input_after': ''}
+cut {'rewritten': '명령> cut -f 2 scores.txt', 'native': 1}
+grep-tutorial {'tutorial_says_fix_error': True, 'not_error_explained': True, 'complete': False}
+option-reopen 명령> wc -w input.txt
+flow-failure {'normal_exit_label': False}
+option-value {'invalid_number_allowed': True}
+stale-result {'old_result_visible': True, 'dirty_warning': True}
+extreme-resize {'recovered': True}

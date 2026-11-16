@@ -31,3 +31,7 @@
 
 현재 후속 상태: [14항목 수정/검증 완료](troubleshooting/2026-11-15-hardening-fixes.md), [새 변경 기록](changes/2026-11-15-fourteen-fixes.md), [최종 로그/리뷰](evidence/2026-11-15-hardening/README.md), [실제 실행 사진](screenshots/README.md).
 현재 사용법은 프로젝트 README로 모으고 이전 긴 명세는 [버전 보관본](history/readme-before-hardening-53f175d.md)으로 구분했다.
+
+[2026-11-16 추가 사용자 감사](troubleshooting/2026-11-16-user-audit.md) — 5e879a5에서 재현된 문제 9건과 개선 후보 3건. 제품 수정 전 기록.
+
+[2026-11-16 사용자 감사 후속 수정](troubleshooting/2026-11-16-user-fixes.md). 이전 감사의 미해결 표시는 당시 상태이며 후속 수정/검증을 함께 확인한다.

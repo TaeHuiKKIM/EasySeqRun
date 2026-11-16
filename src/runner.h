@@ -8,6 +8,7 @@
 #define ESR_RUNNER_H
 
 #include <stddef.h>
+#include <time.h>
 #include <sys/types.h>
 #include "common.h"
 
@@ -20,6 +21,12 @@ typedef struct {
     /* 리다이렉션 (빈 문자열이면 없음). 파일은 해당 자식이 fork 후 직접 연다. */
     char in_file[MAX_WORD_BYTES];   /* < : 첫 명령의 표준 입력 (없으면 /dev/null) */
     char out_file[MAX_WORD_BYTES];  /* > 또는 >> : 마지막 명령의 표준 출력 (없으면 결과 수집 통로) */
+    /* Identity shown at analysis/confirmation; checked before truncating. */
+    int guard_output, output_existed;
+    dev_t output_dev;
+    ino_t output_ino;
+    off_t output_size;
+    struct timespec output_ctime, output_mtime;
     int  out_append;                /* 1 = >> (끝에 덧붙임), 0 = > (내용을 지우고 덮어씀) */
 } ExecPlan;
 

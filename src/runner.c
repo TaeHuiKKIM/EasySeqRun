@@ -25,6 +25,7 @@
 #include "runner.h"
 #include "util.h"
 
+#include <sys/stat.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -172,12 +173,47 @@ static void child_setup_and_exec(int idx, const ExecPlan *plan, PipeSet *ps,
      * 아니었어도 그 사이에 바뀌었을 수 있어서, 여는 순간에 한 번 더 막는다. */
     int out_fd;
     if (is_last && plan->out_file[0]) {
-        int flags = O_WRONLY | O_CREAT | O_NOCTTY | O_NOFOLLOW |
-                    (plan->out_append ? O_APPEND : O_TRUNC);
+        /* Never truncate until the opened object has passed validation. */
+        int flags = O_WRONLY | O_NOCTTY | O_NOFOLLOW | O_NONBLOCK |
+                    (plan->out_append ? O_APPEND : 0);
+        if (!plan->guard_output) flags |= O_CREAT;
+        else if (!plan->output_existed) flags |= O_CREAT | O_EXCL;
         out_fd = open(plan->out_file, flags, NEW_FILE_MODE);
         if (out_fd < 0)
             report_and_exit(report_wr, STAGE_OPEN_OUTPUT, EXIT_REDIR_FAILED);
         opened_out = out_fd;
+        struct stat actual, other;
+        if (fstat(out_fd, &actual) < 0)
+            report_and_exit(report_wr, STAGE_OPEN_OUTPUT, EXIT_REDIR_FAILED);
+        if (plan->guard_output && plan->output_existed &&
+            (actual.st_dev != plan->output_dev || actual.st_ino != plan->output_ino ||
+             actual.st_size != plan->output_size ||
+             actual.st_ctim.tv_sec != plan->output_ctime.tv_sec || actual.st_ctim.tv_nsec != plan->output_ctime.tv_nsec ||
+             actual.st_mtim.tv_sec != plan->output_mtime.tv_sec || actual.st_mtim.tv_nsec != plan->output_mtime.tv_nsec)) {
+            errno = ESTALE;
+            report_and_exit(report_wr, STAGE_OPEN_OUTPUT, EXIT_REDIR_FAILED);
+        }
+        int is_null = !strcmp(plan->out_file, "/dev/null");
+        if (!S_ISREG(actual.st_mode) && !(is_null && S_ISCHR(actual.st_mode))) {
+            errno = EINVAL;
+            report_and_exit(report_wr, STAGE_OPEN_OUTPUT, EXIT_REDIR_FAILED);
+        }
+        int clash = !is_null && plan->in_file[0] && stat(plan->in_file, &other) == 0 &&
+                    actual.st_dev == other.st_dev && actual.st_ino == other.st_ino;
+        for (int s = 0; s < plan->ncmds && !clash && !is_null; s++) {
+            if (!strcmp(plan->words[s][0], "echo")) continue;
+            for (int w = 1; w < plan->nwords[s] && !clash; w++) {
+                const char *word = plan->words[s][w];
+                clash = word[0] != '-' && stat(word, &other) == 0 &&
+                        actual.st_dev == other.st_dev && actual.st_ino == other.st_ino;
+            }
+        }
+        if (clash) {
+            errno = EINVAL;
+            report_and_exit(report_wr, STAGE_OPEN_OUTPUT, EXIT_REDIR_FAILED);
+        }
+        if (S_ISREG(actual.st_mode) && !plan->out_append && ftruncate(out_fd, 0) < 0)
+            report_and_exit(report_wr, STAGE_OPEN_OUTPUT, EXIT_REDIR_FAILED);
     } else {
         out_fd = is_last ? ps->out[WRITE_END] : ps->link[WRITE_END];
     }

@@ -1,0 +1,8 @@
+FAIL modal_paste_quit Program did not exit
+PASS explain cut -d, -f1 input.txt
+PASS explain tail -n+2 input.txt
+PASS explain head -n-1 input.txt
+PASS explain echo input.txt > input.txt
+PASS strict
+PASS devnull
+Failures: 1

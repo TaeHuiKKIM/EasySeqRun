@@ -1,0 +1,8 @@
+FAIL reopen Missing '명령> wc -w fruits.txt'
+PASS explain cut -d, -f1 input.txt
+PASS explain tail -n+2 input.txt
+PASS explain head -n-1 input.txt
+PASS explain echo input.txt > input.txt
+PASS strict
+Failures: 1
+esr: 출력 파일 열기(> 또는 >> 의 open): Invalid argument

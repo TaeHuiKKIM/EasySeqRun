@@ -1,0 +1,78 @@
+[
+  {
+    "command": "cat missing",
+    "flags": [],
+    "rc": 0,
+    "stderr_present": false
+  },
+  {
+    "command": "cat missing",
+    "flags": [
+      "--strict"
+    ],
+    "rc": 1,
+    "stderr_present": true
+  },
+  {
+    "command": "grep zzz input",
+    "flags": [
+      "--strict"
+    ],
+    "rc": 1,
+    "stderr_present": false
+  },
+  {
+    "command": "cat missing | wc -l",
+    "flags": [
+      "--strict"
+    ],
+    "rc": 1,
+    "stderr_present": true
+  },
+  {
+    "command": "echo hi",
+    "flags": [
+      "--strict"
+    ],
+    "rc": 0,
+    "stderr_present": false
+  },
+  {
+    "command": "cat /dev/null > /dev/null",
+    "flags": [
+      "--yes",
+      "--strict"
+    ],
+    "rc": 0,
+    "stderr_present": false
+  },
+  {
+    "command": "seq 1 999999999 | wc -l",
+    "flags": [
+      "--strict",
+      "-t",
+      "1"
+    ],
+    "rc": 124,
+    "stderr_present": true
+  },
+  {
+    "command": "cat input |",
+    "flags": [
+      "--strict"
+    ],
+    "rc": 2,
+    "stderr_present": true
+  },
+  {
+    "command": "echo hi > out",
+    "flags": [
+      "--yes",
+      "--strict",
+      "--repeat",
+      "3"
+    ],
+    "rc": 0,
+    "stderr_present": false
+  }
+]

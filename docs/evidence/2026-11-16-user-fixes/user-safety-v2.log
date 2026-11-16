@@ -1,0 +1,26 @@
+python3 tests/user_safety_check.py
+PASS paste
+PASS race
+PASS reopen
+PASS duplicate
+PASS tutorial
+PASS stale
+PASS failure
+PASS value
+PASS preview
+PASS explain cut -d, -f1 input.txt
+PASS explain tail -n+2 input.txt
+PASS explain head -n-1 input.txt
+PASS explain echo input.txt > input.txt
+PASS strict
+PASS devnull
+Failures: 0
+python3 tests/output_guard_check.py
+check: /tmp/esr-output-guard-xupu425g/check.c:22: main: Assertion `r.proc[0].exec_check==EXEC_FAILED' failed.
+Traceback (most recent call last):
+  File "/src/tests/output_guard_check.py", line 36, in <module>
+    subprocess.run([str(w/'check'),str(ROOT/'data/commands.txt'),str(ROOT/'data/allow.txt')],cwd=w,check=True,timeout=15)
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/tmp/esr-output-guard-xupu425g/check', '/src/data/commands.txt', '/src/data/allow.txt']' died with <Signals.SIGABRT: 6>.
+make: *** [Makefile:79: user-safety-test] Error 1

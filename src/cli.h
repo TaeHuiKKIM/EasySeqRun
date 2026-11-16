@@ -20,6 +20,7 @@ typedef struct {
     CliAction action;
     const char *arg;
     int yes;          /* --yes: 확인이 필요한 명령도 실행 */
+    int strict;       /* --strict: command failures and stderr for callers */
     int raw;          /* --raw: 실행한 명령의 표준 출력만 그대로 출력 */
     int repeat;       /* --repeat N: 같은 명령을 N번 실행하고 fd/자식 정리 확인 */
     int timeout_sec;

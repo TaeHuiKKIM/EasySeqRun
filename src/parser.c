@@ -301,14 +301,6 @@ static void explain_option(Analysis *a, int seg, SegInfo *si, const char *cmdnam
         add_part(a, seg, EX_OK, word, "옵션(-숫자)", "%s", ci->numeric_opt);
         return;
     }
-    for (const char *q = word + 1; *q; q++) {
-        if (!isalnum((unsigned char)*q)) {
-            add_part(a, seg, EX_UNKNOWN, word, "옵션",
-                     "등록된 옵션 형식이 아닙니다. man %s 로 직접 확인하세요.", cmdname);
-            si->unregistered_opt = 1;
-            return;
-        }
-    }
     if (strlen(word) > 2) {
         char first[3] = { '-', word[1], '\0' };
         const OptionInfo *fo = cmddb_find_option(ci, first);
@@ -636,6 +628,7 @@ static void check_output_target(Analysis *a)
     if (a->has_in_redir && same_file(&lsb, a->in_target))
         clash = a->in_target;
     for (int s = 0; s < a->nsegs && s < MAX_PIPELINE_CMDS && !clash; s++) {
+        if (!strcmp(a->segs[s].name, "echo")) continue; /* operands are text */
         int nw = a->segs[s].nwords < MAX_WORDS_PER_CMD ? a->segs[s].nwords : MAX_WORDS_PER_CMD;
         for (int w = 1; w < nw && !clash; w++) {
             const char *word = a->plan.words[s][w];
@@ -799,6 +792,16 @@ void analyze_command(const CommandDB *db, const AllowList *al,
         if (a->has_out_redir) {
             copy_str(a->plan.out_file, sizeof a->plan.out_file, a->out_target);
             a->plan.out_append = a->out_append;
+            struct stat target;
+            a->plan.guard_output = 1;
+            a->plan.output_existed = lstat(a->out_target, &target) == 0;
+            if (a->plan.output_existed) {
+                a->plan.output_dev = target.st_dev;
+                a->plan.output_ino = target.st_ino;
+                a->plan.output_size = target.st_size;
+                a->plan.output_ctime = target.st_ctim;
+                a->plan.output_mtime = target.st_mtim;
+            }
         }
     } else {
         memset(&a->plan, 0, sizeof a->plan);

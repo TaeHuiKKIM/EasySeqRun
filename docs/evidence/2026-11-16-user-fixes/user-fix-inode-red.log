@@ -1,0 +1,12 @@
+CHECK mode 0
+PASS output replacement mode 0
+CHECK mode 1
+PASS output replacement mode 1
+CHECK mode 2
+check: /tmp/esr-output-guard-2n87b_zf/check.c:22: main: Assertion `r.proc[0].exec_check==EXEC_FAILED' failed.
+Traceback (most recent call last):
+  File "/src/tests/output_guard_check.py", line 36, in <module>
+    subprocess.run([str(w/'check'),str(ROOT/'data/commands.txt'),str(ROOT/'data/allow.txt')],cwd=w,check=True,timeout=15)
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/tmp/esr-output-guard-2n87b_zf/check', '/src/data/commands.txt', '/src/data/allow.txt']' died with <Signals.SIGABRT: 6>.

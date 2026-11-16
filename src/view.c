@@ -1099,7 +1099,9 @@ static void add_tui_runtime_record(Doc *d, const Analysis *a, const RunResult *r
         if (!p->reaped)
             snprintf(v, sizeof v, "회수하지 않음");
         else if (p->exited)
-            snprintf(v, sizeof v, "정상 종료 (종료 코드 %d)", p->exit_code);
+            snprintf(v, sizeof v, "종료 코드 %d (%s)", p->exit_code,
+                     p->exit_code == 0 ? "성공" :
+                     !strcmp(a->segs[i].name, "grep") && p->exit_code == 1 ? "일치하는 줄 없음" : "실패: 결과 화면의 오류 확인");
         else if (p->signaled)
             snprintf(v, sizeof v, "시그널 %d(%s)로 종료%s", p->signo, signal_name_ko(p->signo),
                      p->killed_by_esr ? " (ESR이 보냄)" : "");

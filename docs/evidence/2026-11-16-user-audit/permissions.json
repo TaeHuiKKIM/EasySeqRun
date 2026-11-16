@@ -1,0 +1,29 @@
+{
+  "uid": 1000,
+  "results": [
+    {
+      "command": "cat secret.txt",
+      "rc": 0,
+      "permission_error_visible": true,
+      "process_reaped": true
+    },
+    {
+      "command": "echo hi > locked/out",
+      "rc": 0,
+      "permission_error_visible": true,
+      "process_reaped": true
+    },
+    {
+      "command": "cp secret.txt copy.txt",
+      "rc": 0,
+      "permission_error_visible": true,
+      "process_reaped": true
+    },
+    {
+      "command": "cat < secret.txt",
+      "rc": 0,
+      "permission_error_visible": true,
+      "process_reaped": true
+    }
+  ]
+}

@@ -32,6 +32,8 @@
 #include <wchar.h>
 #include <wctype.h>
 
+#define KEY_PASTE_BEGIN 0x300
+#define KEY_PASTE_END 0x301
 #define KEY_ESC    27
 #define KEY_CTRL_C 3
 #define KEY_CTRL_U 21
@@ -120,6 +122,8 @@ typedef struct {
 static App app;                         /* Analysis가 커서 스택 대신 정적 영역에 둔다 */
 static volatile sig_atomic_t g_term_signal = 0;
 static int g_curses_active = 0;
+static int paste_active, paste_invalid, paste_length;
+static wchar_t paste_text[MAX_INPUT_BYTES + 1];
 
 /* First-use preference only; no commands or user inputs are stored. */
 static char tutorial_base[PATH_MAX], tutorial_dir[PATH_MAX], tutorial_marker[PATH_MAX];
@@ -161,6 +165,7 @@ static void on_term_signal(int signo)
 static void ui_cleanup(void)
 {
     if (g_curses_active) {
+        printf("\033[?2004l"); fflush(stdout);
         endwin(); /* 터미널 설정(에코, 줄 단위 입력 등)을 원래대로 */
         g_curses_active = 0;
     }
@@ -715,6 +720,13 @@ static int run_matches_analysis(void)
 static void rebuild_run(void)
 {
     Doc *d = &app.docs[SCR_RUN];
+    char now[MAX_INPUT_BYTES * 4];
+    wide_to_utf8(app.cmdline.buf, app.cmdline.len, now, sizeof now);
+    if (app.analyzed && strcmp(now, app.an.input)) {
+        doc_clear(d);
+        doc_add(d, ST_WARN, "입력이 바뀌었습니다. 명령 확인 후 새 결과를 볼 수 있습니다.");
+        return;
+    }
     if (!app.analyzed) {
         doc_clear(d);
         doc_add(d, ST_TITLE, "실행할 명령을 입력하세요.");
@@ -855,7 +867,9 @@ static void draw_popup(void)
         draw_edit_region(app.picker_input_y, left + 2, width - 4, prompt,
                          app.picker_edit >= 0 ? &app.picker_values[app.picker_edit] : &app.picker_args, 0);
         attrset(style_attr(ST_CODE));
-        put_clipped(top + height - 7, left + 3, app.picker_preview, width - 6);
+        int preview_long = display_width(app.picker_preview) > width - 6;
+        put_clipped(top + height - 7, left + 3, app.picker_preview, width - (preview_long ? 10 : 6));
+        if (preview_long) put_clipped(top + height - 7, left + width - 6, "...", 3);
         attrset(style_attr(ST_WARN));
         put_clipped(top + height - 6, left + 3, app.picker_error, width - 6);
         attrset(A_NORMAL);
@@ -950,6 +964,8 @@ static void render(void)
         draw_edit(3, "명령> ", &app.cmdline, 0);
     }
 
+    /* Refresh only the presentation; analysis/execution remains explicit. */
+    if (app.screen == SCR_RUN) rebuild_run();
     /* 내용 */
     const Doc *doc;
     int *scroll;
@@ -1083,6 +1099,8 @@ static void do_analyze(void)
     if (app.an.can_run && app.tutorial_step > 0 && app.tutorial_step < 4) app.tutorial_step = 4;
     app.tutorial_failed = 0;
     app.analyzed = 1;
+    app.detail_cmdline[0] = '\0'; /* analysis now owns the latest edit */
+    flushinp(); /* buffered newlines must not become an Execute action */
     app.result_more = 0;
     app.editing[SCR_RUN] = 0;
     app.scroll[SCR_RUN] = 0;
@@ -1104,21 +1122,28 @@ static void load_into_run(const char *cmdline)
 
 static int scroll_key(int *scroll, int is_fn, wint_t ch);
 
+static int handle_paste_key(int is_fn, wint_t ch);
+
 static int confirm_dialog(void)
 {
     Doc d;
     doc_init(&d);
     view_confirm(&d, &app.an);
     app.overlay = &d;
+    flushinp(); /* require a new confirmation, not queued input */
     app.overlay_scroll = 0;
     int answer = 0;
     for (;;) {
         render();
         wint_t ch;
         int r = get_wch(&ch);
-        if (g_term_signal) {
+        if (g_term_signal || app.quit) {
             app.quit = 1;
             break;
+        }
+        if (r != ERR && handle_paste_key(r == KEY_CODE_YES, ch)) {
+            if (app.quit) break;
+            continue;
         }
         if (r == ERR || (r == KEY_CODE_YES && ch == KEY_RESIZE))
             continue;
@@ -1216,7 +1241,9 @@ static void do_run(void)
     if (app.tutorial_step == 4 && !app.run.setup_failed && !app.run.timed_out) {
         int success = 1;
         for (int i = 0; i < app.run.ncmds; i++)
-            if (!app.run.proc[i].exited || app.run.proc[i].exit_code != 0) success = 0;
+            if (!app.run.proc[i].exited ||
+                (app.run.proc[i].exit_code != 0 &&
+                 !(app.run.proc[i].exec_check == EXEC_OK && !strcmp(app.an.segs[i].name, "grep") && app.run.proc[i].exit_code == 1))) success = 0;
         if (success) { app.tutorial_failed = 0; app.tutorial_step = 5; tutorial_remember(); }
     }
     copy_str(app.run_input, sizeof app.run_input, app.an.input);
@@ -1323,6 +1350,7 @@ static void picker_apply(void)
         char command[MAX_INPUT_BYTES + 1];
         copy_str(command, sizeof command, app.picker_preview);
         app.picker = 0;
+        app.detail_cmdline[0] = '\0'; /* this edit now supersedes its search seed */
         load_into_run(command); /* analysis only; never execute from the builder */
     }
 }
@@ -1504,8 +1532,43 @@ static void handle_mouse(void)
     }
 }
 
+/* Framed paste is collected across input timeouts and terminal resizes. */
+static int handle_paste_key(int is_fn, wint_t ch)
+{
+    if (is_fn && ch == KEY_PASTE_BEGIN) {
+        if (paste_active) paste_invalid = 1;
+        else { paste_active = 1; paste_invalid = 0; paste_length = 0; }
+        return 1;
+    }
+    if (!paste_active) return is_fn && ch == KEY_PASTE_END;
+    if (!is_fn && ch == KEY_CTRL_C) { app.quit = 1; paste_active = 0; return 1; }
+    if (is_fn && ch == KEY_RESIZE) return 1;
+    if (!(is_fn && ch == KEY_PASTE_END)) {
+        if (is_fn || !iswprint(ch) || paste_length >= MAX_INPUT_BYTES) paste_invalid = 1;
+        else paste_text[paste_length++] = (wchar_t)ch;
+        return 1;
+    }
+    paste_active = 0;
+    if (paste_invalid) { set_msg(ST_WARN, "붙여넣기는 한 줄, 최대 256바이트만 가능합니다."); return 1; }
+    LineEdit *e = NULL;
+    if (app.picker == 2 && app.picker_edit != -2)
+        e = app.picker_edit >= 0 ? &app.picker_values[app.picker_edit] : &app.picker_args;
+    else if (!app.picker && !app.show_help && !app.overlay && app.editing[app.screen])
+        e = app.screen == SCR_RUN ? &app.cmdline : app.screen == SCR_SEARCH ? &app.query : NULL;
+    if (e) {
+        char bytes[MAX_INPUT_BYTES * 4 + 1];
+        if (edit_bytes(e) + wide_to_utf8(paste_text, paste_length, bytes, sizeof bytes) > MAX_INPUT_BYTES) {
+            set_msg(ST_WARN, "붙여넣기는 최대 256바이트입니다. 입력을 줄여 주세요."); return 1;
+        }
+        if (e == &app.cmdline && app.msg_style == ST_OK) set_msg(ST_NORMAL, "%s", "");
+        for (int i = 0; i < paste_length; i++) edit_key(e, 0, (wint_t)paste_text[i]);
+    }
+    return 1;
+}
+
 static void handle_key(int is_fn, wint_t ch)
 {
+    if (handle_paste_key(is_fn, ch)) return;
     if (!is_fn && ch == KEY_CTRL_C) {
         app.quit = 1;
         return;
@@ -1575,6 +1638,7 @@ static void handle_key(int is_fn, wint_t ch)
                 scroll_key(&app.scroll[SCR_RUN], is_fn, ch);
                 return;
             }
+            if (app.msg_style == ST_OK) set_msg(ST_NORMAL, "%s", "");
             edit_key(&app.cmdline, is_fn, ch);
             return;
         }
@@ -1751,6 +1815,9 @@ int ui_main(const CommandDB *db, const AllowList *al, int timeout_sec)
     raw();
     noecho();
     keypad(stdscr, TRUE);
+    define_key("\033[200~", KEY_PASTE_BEGIN);
+    define_key("\033[201~", KEY_PASTE_END);
+    printf("\033[?2004h"); fflush(stdout);
     mouseinterval(180);
     mousemask(BUTTON1_CLICKED | BUTTON1_DOUBLE_CLICKED | BUTTON4_PRESSED
 #ifdef BUTTON5_PRESSED

@@ -1,0 +1,15 @@
+PASS paste
+PASS race
+PASS reopen
+PASS duplicate
+PASS tutorial
+PASS stale
+PASS failure
+PASS value
+PASS preview
+PASS explain cut -d, -f1 input.txt
+PASS explain tail -n+2 input.txt
+PASS explain head -n-1 input.txt
+PASS explain echo input.txt > input.txt
+PASS strict
+Failures: 0

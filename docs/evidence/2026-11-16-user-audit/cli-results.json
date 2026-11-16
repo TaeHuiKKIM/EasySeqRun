@@ -1,0 +1,320 @@
+[
+  {
+    "command": "",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-00.txt"
+  },
+  {
+    "command": " ",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-01.txt"
+  },
+  {
+    "command": "|",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-02.txt"
+  },
+  {
+    "command": "> out",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-03.txt"
+  },
+  {
+    "command": "cat input.txt |",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-04.txt"
+  },
+  {
+    "command": "| wc",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-05.txt"
+  },
+  {
+    "command": "cat input.txt | wc | wc",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-06.txt"
+  },
+  {
+    "command": "cat input.txt && pwd",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-07.txt"
+  },
+  {
+    "command": "cat input.txt; pwd",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-08.txt"
+  },
+  {
+    "command": "cat \"input.txt\"",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-09.txt"
+  },
+  {
+    "command": "cat missing.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-10.txt"
+  },
+  {
+    "command": "cat dir",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-11.txt"
+  },
+  {
+    "command": "cat link",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-12.txt"
+  },
+  {
+    "command": "cat input.txt > input.txt",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-13.txt"
+  },
+  {
+    "command": "cat input.txt >> input.txt",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-14.txt"
+  },
+  {
+    "command": "cat input.txt > hard",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-15.txt"
+  },
+  {
+    "command": "echo hi > link",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-16.txt"
+  },
+  {
+    "command": "echo hi > dir",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-17.txt"
+  },
+  {
+    "command": "echo hi > missing/out",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-18.txt"
+  },
+  {
+    "command": "cat < missing > out",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-19.txt"
+  },
+  {
+    "command": "cat < dir",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-20.txt"
+  },
+  {
+    "command": "echo input.txt > input.txt",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-21.txt"
+  },
+  {
+    "command": "echo hi > /dev/null",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-22.txt"
+  },
+  {
+    "command": "cat -n input.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-23.txt"
+  },
+  {
+    "command": "head -n -1 input.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-24.txt"
+  },
+  {
+    "command": "head -n-1 input.txt",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-25.txt"
+  },
+  {
+    "command": "head -n 0 input.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-26.txt"
+  },
+  {
+    "command": "head -c 2 input.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-27.txt"
+  },
+  {
+    "command": "head -n abc input.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-28.txt"
+  },
+  {
+    "command": "head -n",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-29.txt"
+  },
+  {
+    "command": "tail -n +2 input.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-30.txt"
+  },
+  {
+    "command": "tail -n+2 input.txt",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-31.txt"
+  },
+  {
+    "command": "cut -d , -f 1 scores.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-32.txt"
+  },
+  {
+    "command": "cut -d, -f1 scores.txt",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-33.txt"
+  },
+  {
+    "command": "cut -f 1 -f 2 scores.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-34.txt"
+  },
+  {
+    "command": "grep zzz input.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-35.txt"
+  },
+  {
+    "command": "grep -n apple input.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-36.txt"
+  },
+  {
+    "command": "uniq input.txt out",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-37.txt"
+  },
+  {
+    "command": "seq -1 2",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-38.txt"
+  },
+  {
+    "command": "seq 1 -1 -2",
+    "rc": 2,
+    "allowed": false,
+    "log": "cli-39.txt"
+  },
+  {
+    "command": "cp missing.txt out",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-40.txt"
+  },
+  {
+    "command": "cp input.txt input.txt",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-41.txt"
+  },
+  {
+    "command": "mv missing.txt out",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-42.txt"
+  },
+  {
+    "command": "mkdir dir",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-43.txt"
+  },
+  {
+    "command": "mkdir -p dir",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-44.txt"
+  },
+  {
+    "command": "touch -c missing",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-45.txt"
+  },
+  {
+    "command": "ls missing",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-46.txt"
+  },
+  {
+    "command": "wc empty",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-47.txt"
+  },
+  {
+    "command": "cat /dev/null",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-48.txt"
+  },
+  {
+    "command": "echo hi | wc -c",
+    "rc": 0,
+    "allowed": false,
+    "log": "cli-49.txt"
+  },
+  {
+    "raw": "cat missing.txt",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "raw": "head -n abc input.txt",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "raw": "grep zzz input.txt",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+]
