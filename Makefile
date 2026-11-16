@@ -78,6 +78,10 @@ user-safety-test: esr
 	python3 tests/user_safety_check.py
 	python3 tests/output_guard_check.py
 
+.PHONY: design-test
+design-test: esr
+	python3 tests/design_check.py
+
 tui-test: esr
 	tests/tui_check.sh
 

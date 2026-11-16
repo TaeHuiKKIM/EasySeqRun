@@ -73,6 +73,7 @@ typedef struct {
     int picker; /* 1 command catalog, 2 single-command option builder */
     int picker_selected, picker_scroll, picker_follow, picker_edit;
     int picker_left, picker_top, picker_width, picker_doc_top, picker_doc_height, picker_input_y;
+    int picker_value_y[MAX_OPTIONS];
     Doc picker_doc;
     CommandBuilder builder;
     LineEdit picker_values[MAX_OPTIONS], picker_args;
@@ -181,20 +182,20 @@ static void set_msg(int style, const char *fmt, ...)
     app.msg_style = style;
 }
 
-enum { CP_TITLE = 1, CP_OK, CP_BAD, CP_WARN, CP_CODE, CP_STATIC, CP_REAL, CP_THEORY, CP_CHROME, CP_ACTIVE, CP_INPUT };
+enum { CP_TITLE = 1, CP_OK, CP_BAD, CP_WARN, CP_CODE, CP_STATIC, CP_REAL, CP_THEORY, CP_CHROME, CP_ACTIVE, CP_INPUT, CP_SELECTED, CP_MUTED };
 
 static attr_t style_attr(int style)
 {
     int color = has_colors();
     switch (style) {
-    case ST_TITLE:  return A_BOLD | (color ? COLOR_PAIR(CP_TITLE) : 0);
+    case ST_TITLE:  return A_BOLD;
     case ST_LABEL:  return A_BOLD;
     case ST_OK:     return color ? COLOR_PAIR(CP_OK) : 0;
     case ST_BAD:    return color ? COLOR_PAIR(CP_BAD) : A_BOLD;
     case ST_WARN:   return color ? COLOR_PAIR(CP_WARN) : 0;
-    case ST_DIM:    return A_DIM;
+    case ST_DIM:    return color ? COLOR_PAIR(CP_MUTED) : A_DIM;
     case ST_CODE:   return color ? COLOR_PAIR(CP_CODE) : 0;
-    case ST_STATIC: return A_BOLD | (color ? COLOR_PAIR(CP_STATIC) : A_UNDERLINE);
+    case ST_STATIC: return A_BOLD;
     case ST_REAL:   return A_BOLD | (color ? COLOR_PAIR(CP_REAL) : A_UNDERLINE);
     case ST_THEORY: return A_BOLD | (color ? COLOR_PAIR(CP_THEORY) : A_UNDERLINE);
     }
@@ -255,6 +256,12 @@ static attr_t chrome_attr(void)
     return has_colors() ? COLOR_PAIR(CP_CHROME) : A_NORMAL;
 }
 
+/* A single coordinate system for drawing, wrapping, input and hit testing. */
+static int split_search(void) { return app.screen == SCR_SEARCH && app.searched && app.nitems > 0 && COLS >= 120; }
+static int frame_width(void) { return COLS - 4 < 128 ? COLS - 4 : 128; }
+static int frame_left(void) { return (COLS - frame_width()) / 2; }
+static int body_width(void) { return split_search() ? frame_width() / 2 - 3 : frame_width(); }
+
 /* 실제 테두리와 여백을 가진 3줄 버튼. 그린 전체 영역이 클릭된다. */
 static int draw_button(int y, int x, const char *label, Action action, int primary, int fixed_width)
 {
@@ -277,15 +284,17 @@ static int draw_button(int y, int x, const char *label, Action action, int prima
         return x;
     attr_t a = primary ? (A_BOLD | (has_colors() ? COLOR_PAIR(CP_ACTIVE) : A_REVERSE))
                        : (has_colors() ? COLOR_PAIR(CP_INPUT) : A_NORMAL);
-    /* No persistent colored blanks: border stays neutral, only inner row is filled. */
-    attrset(A_NORMAL);
+    /* Explicitly paint every cell, then reset attributes before adjacent UI. */
+    attrset(primary ? a : A_NORMAL);
     for (int row = 0; row < 3; row++) mvhline(y + row, x, ' ', width);
-    attrset(action == ACT_DISABLED ? A_DIM : primary ? style_attr(ST_TITLE) : chrome_attr());
+    attrset(action == ACT_DISABLED ? A_DIM : primary ? a : chrome_attr());
+    if (!primary) {
     mvhline_set(y, x + 1, WACS_HLINE, width - 2);
     mvhline_set(y + 2, x + 1, WACS_HLINE, width - 2);
     mvadd_wch(y, x, WACS_ULCORNER); mvadd_wch(y, x + width - 1, WACS_URCORNER);
     mvadd_wch(y + 2, x, WACS_LLCORNER); mvadd_wch(y + 2, x + width - 1, WACS_LRCORNER);
     mvadd_wch(y + 1, x, WACS_VLINE); mvadd_wch(y + 1, x + width - 1, WACS_VLINE);
+    }
     attrset(action == ACT_DISABLED ? A_DIM : a);
     mvhline(y + 1, x + 1, ' ', width - 2);
     put_clipped(y + 1, x + (width - display_width(text)) / 2, text, width - 2);
@@ -297,7 +306,7 @@ static int draw_button(int y, int x, const char *label, Action action, int prima
 static int draw_tab(int x, const char *text, Action action, int active)
 {
     const int width = 16;
-    attrset(active ? style_attr(ST_TITLE) : chrome_attr());
+    attrset(active ? (A_BOLD | (has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE)) : chrome_attr());
     mvhline(1, x, ' ', width);
     mvaddch(1, x, active ? '>' : ' ');
     put_clipped(1, x + 2, text, width - 4);
@@ -345,15 +354,15 @@ static void draw_actions(void)
     if (app.screen == SCR_DETAIL && app.db->cmds[app.detail_index].nopts > 0) {
         secondary = ACT_OPTIONS; back = "[ 옵션 선택 ]";
     }
-    draw_button(y, 2, label, primary, 1, 20);
+    int left = frame_left(), right = left + frame_width();
+    draw_button(y, right - 20, label, primary, 1, 20);
     if (app.screen != SCR_SEARCH || app.searched)
-        draw_button(y, 23, back, secondary, 0, 14);
-    if (app.screen == SCR_SEARCH) draw_button(y, 38, "[ 명령 목록 ]", ACT_CATALOG, 0, 16);
-    else if (more != ACT_DISABLED) draw_button(y, 38, details, more, 0, 16);
+        draw_button(y, left, back, secondary, 0, 14);
+    if (app.screen == SCR_SEARCH) draw_button(y, left + 15, "[ 명령 목록 ]", ACT_CATALOG, 0, 16);
+    else if (more != ACT_DISABLED) draw_button(y, left + 15, details, more, 0, 16);
 
     if (app.screen == SCR_DETAIL && app.detail_more)
-        draw_button(y, 55, "[ 안내 ]", ACT_GUIDE, 0, 10);
-    draw_button(y, 66, "[ 종료 ]", ACT_QUIT, 0, 10);
+        draw_button(y, left + 32, "[ 안내 ]", ACT_GUIDE, 0, 10);
 }
 
 /* ---------------- 입력창 ---------------- */
@@ -504,13 +513,12 @@ static void draw_edit_region(int y, int left, int width, const char *prompt, con
 
 static void draw_edit(int y, const char *prompt, const LineEdit *e, int active)
 {
-    draw_edit_region(y, 0, COLS, prompt, e, active);
+    draw_edit_region(y, frame_left(), frame_width(), prompt, e, active);
 }
 
 /* ---------------- 내용 (Doc) 그리기 ---------------- */
 
 /* 긴 설명은 88칸 안에서 읽는다. 표시/클릭/앵커 모두 같은 폭 사용. */
-static int body_width(void) { return COLS - 4 < 88 ? COLS - 4 : 88; }
 
 /* Doc을 현재 폭에 맞게 접는다. 줄 단위 배열을 돌려준다. */
 static VisLine *wrap_doc(const Doc *d, int width, int *count)
@@ -572,7 +580,7 @@ static VisLine *wrap_doc(const Doc *d, int width, int *count)
     return v;
 }
 
-static int content_height(void) { return LINES - CONTENT_TOP - FOOTER_ROWS; }
+static int content_height(void) { return LINES - CONTENT_TOP - FOOTER_ROWS - (app.tutorial_step > 1 ? 1 : 0); }
 
 /* 선택된 줄(select_id)의 접힌 줄 번호 */
 static int vis_index_of_select(const Doc *d, const VisLine *v, int nv, int sel)
@@ -621,14 +629,16 @@ static void draw_region(const Doc *d, int *scroll, int selected, int left, int t
         attr_t attr = style_attr(dl->style);
         int is_selected = selected >= 0 && dl->select_id == selected;
         if (is_selected)
-            attr = style_attr(ST_TITLE) | A_BOLD;
+            attr = has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE;
         int y = top + row;
         if (dl->style == ST_TITLE || dl->style == ST_LABEL || is_selected) {
             attron(attr);
             mvhline(y, left, ' ', width);
             attroff(attr);
         }
-        if (is_selected) mvaddch(y, left - 2, '>');
+        if (is_selected && (k == 0 || v[k - 1].line != v[k].line) &&
+            (v[k].line == 0 || d->lines[v[k].line - 1].select_id != selected))
+            mvaddch(y, left - 2, '>');
         attrset(attr);
         mvaddnstr(y, left + v[k].indent, dl->text + v[k].start, v[k].nbytes);
         attrset(A_NORMAL);
@@ -687,8 +697,8 @@ static void rebuild_search(void)
     }
     else
         app.nitems = view_tui_search(&app.docs[SCR_SEARCH], app.db, &app.so, app.query_utf8,
-                                 app.items, app.selected);
-    space_paragraphs(&app.docs[SCR_SEARCH]);
+                                 app.items, COLS >= 120 ? -1 : app.selected);
+    /* Search items already own their spacing; do not insert extra rows. */
 }
 
 static void rebuild_detail(void)
@@ -820,6 +830,24 @@ static void current_cmdline_utf8(char *buf, size_t size)
 
 static void rebuild_picker(void);
 
+/* Values are painted on their own document row, never in a distant shared editor. */
+static void draw_picker_values(int active)
+{
+    if (app.picker != 2) return;
+    for (int i = 0; i < app.builder.cmd->nopts; i++) {
+        int y = app.picker_value_y[i];
+        if (y < 0) continue;
+        char prompt[96];
+        snprintf(prompt, sizeof prompt, "값: ");
+        draw_edit_region(y, app.picker_left + 5, app.picker_width - 10, prompt,
+                         &app.picker_values[i], active && app.picker_edit == i);
+        if (active && app.picker_edit == i) return;
+    }
+    if (!active || app.picker_edit == -1)
+        draw_edit_region(app.picker_input_y, app.picker_left + 3, app.picker_width - 6,
+                         "파일/인자> ", &app.picker_args, active && app.picker_edit == -1);
+}
+
 static int popup_height(void) { return LINES > 32 ? 28 : LINES - 4; }
 
 /* Centered modal: only its close/commit controls remain clickable. */
@@ -828,6 +856,14 @@ static void draw_popup(void)
     if (app.picker) rebuild_picker();
     int width = COLS > 90 ? 76 : COLS - 8;
     int height = popup_height();
+    if (app.picker == 2) {
+        int lines;
+        VisLine *wrapped = wrap_doc(&app.picker_doc, width - 6, &lines);
+        free(wrapped);
+        int needed = lines + 10;
+        if (needed < 18) needed = 18;
+        if (height > needed) height = needed;
+    }
     int left = (COLS - width) / 2, top = (LINES - height) / 2;
     nhits = 0;
     for (int row = 0; row < LINES; row++) mvchgat(row, 0, COLS, A_DIM, 0, NULL);
@@ -857,35 +893,48 @@ static void draw_popup(void)
     if (app.picker) app.follow_selection = app.picker_follow;
     draw_region(app.picker ? &app.picker_doc : app.overlay ? app.overlay : &app.help,
                 app.picker ? &app.picker_scroll : app.overlay ? &app.overlay_scroll : &app.help_scroll,
-                app.picker ? app.picker_selected : -1,
+                app.picker ? (app.picker == 2 && app.picker_edit >= 0 ? MAX_OPTIONS + app.picker_edit : app.picker_selected) : -1,
                 left + 3, top + 2, width - 6, app.picker_doc_height, &first, &last, &total);
     app.follow_selection = follow;
     if (app.picker == 2) {
-        char prompt[96];
-        snprintf(prompt, sizeof prompt, app.picker_edit >= 0 ? "값(%s)> " : "인자> ",
-                 app.picker_edit >= 0 ? app.builder.cmd->opts[app.picker_edit].name : "");
-        draw_edit_region(app.picker_input_y, left + 2, width - 4, prompt,
-                         app.picker_edit >= 0 ? &app.picker_values[app.picker_edit] : &app.picker_args, 0);
+        for (int i = 0; i < MAX_OPTIONS; i++) app.picker_value_y[i] = -1;
+        int nv;
+        VisLine *v = wrap_doc(&app.picker_doc, width - 6, &nv);
+        for (int row = 0; row < app.picker_doc_height; row++) {
+            int k = app.picker_scroll + row;
+            if (k >= nv) break;
+            int id = app.picker_doc.lines[v[k].line].select_id;
+            if (id >= MAX_OPTIONS && id < 2 * MAX_OPTIONS && v[k].start == 0)
+                app.picker_value_y[id - MAX_OPTIONS] = top + 2 + row;
+        }
+        free(v);
+        draw_picker_values(0);
         attrset(style_attr(ST_CODE));
         int preview_long = display_width(app.picker_preview) > width - 6;
         put_clipped(top + height - 7, left + 3, app.picker_preview, width - (preview_long ? 10 : 6));
         if (preview_long) put_clipped(top + height - 7, left + width - 6, "...", 3);
         attrset(style_attr(ST_WARN));
-        put_clipped(top + height - 6, left + 3, app.picker_error, width - 6);
+        int field_error = 0;
+        for (int i = 0; i < app.builder.cmd->nopts; i++)
+            if (app.picker_value_y[i] >= 0 && app.picker_value_y[i] + 2 < app.picker_doc_top + app.picker_doc_height &&
+                !strncmp(app.picker_error, app.builder.cmd->opts[i].name,
+                         strlen(app.builder.cmd->opts[i].name))) field_error = 1;
+        if (!field_error) put_clipped(top + height - 6, left + 3, app.picker_error, width - 6);
         attrset(A_NORMAL);
     }
     char position[80];
-    snprintf(position, sizeof position, "%d-%d / %d줄  |  휠 또는 PgUp/PgDn", first, last, total);
+    if (total > app.picker_doc_height)
+        snprintf(position, sizeof position, "%d-%d / %d줄  |  휠 또는 PgUp/PgDn", first, last, total);
+    else copy_str(position, sizeof position, app.picker == 2 ? "클릭하여 수정  |  Enter 입력 끝  |  F10 명령 확인" : "");
     attrset(A_DIM);
     put_clipped(top + height - 5, left + 3, position, width - 6);
     attrset(A_NORMAL);
     int by = top + height - 4;
     if (app.picker) {
         if (app.picker == 2) {
-            draw_button(by, left + 3, "[ 인자 수정 ]", ACT_PICK_ARGS, 0, 14);
-            draw_button(by, left + width - 32, "[ 명령 확인 ]", ACT_PICK_APPLY, 1, 16);
+            draw_button(by, left + width - 23, "[ 명령 확인 ]", ACT_PICK_APPLY, 1, 20);
         } else draw_button(by, left + 3, "[ 설명 읽기 ]", ACT_PICK_APPLY, 1, 20);
-        draw_button(by, left + width - 15, "[ 취소 ]", ACT_PICK_CANCEL, 0, 12);
+        draw_button(by, app.picker == 2 ? left + 3 : left + width - 15, "[ 취소 ]", ACT_PICK_CANCEL, 0, 12);
     } else if (app.overlay) {
         draw_button(by, left + width - 31, "[ 실행하기 ]", ACT_CONFIRM, 0, 15);
         draw_button(by, left + width - 15, "[ 취소 ]", ACT_CANCEL, 1, 12);
@@ -909,12 +958,41 @@ static void draw_tutorial(void)
         break;
     default: hint = "완료 | 다른 명령도 직접 실행해 보세요."; break;
     }
-    attrset(style_attr(ST_TITLE));
-    put_clipped(2, 2, hint, COLS - 18);
+    int y = app.tutorial_step == 1 ? 2 : LINES - 6;
+    int left = frame_left(), width = frame_width();
+    attrset(style_attr(ST_DIM));
+    put_clipped(y, left, hint, width - 14);
     attrset(has_colors() ? COLOR_PAIR(CP_INPUT) : A_REVERSE);
-    put_clipped(2, COLS - 14, app.tutorial_step == 5 ? "  닫기  " : " 건너뛰기 ", 12);
+    put_clipped(y, left + width - 12, app.tutorial_step == 5 ? "  닫기  " : " 건너뛰기 ", 12);
     attrset(A_NORMAL);
-    hits[nhits++] = (Hit){COLS - 14, 2, 12, 1, ACT_GUIDE_CLOSE};
+    hits[nhits++] = (Hit){left + width - 12, y, 12, 1, ACT_GUIDE_CLOSE};
+}
+
+static void draw_search_preview(void)
+{
+    if (!split_search()) return;
+    int left = frame_left() + body_width() + 5;
+    int width = frame_width() - body_width() - 5;
+    attrset(style_attr(ST_DIM));
+    for (int y = CONTENT_TOP; y < LINES - FOOTER_ROWS - 1; y++)
+        mvadd_wch(y, left - 3, WACS_VLINE);
+    Doc preview;
+    doc_init(&preview);
+    const SearchItem *item = &app.items[app.selected];
+    const CommandInfo *cmd = &app.db->cmds[item->cmd_index];
+    doc_add(&preview, ST_DIM, "선택한 명령");
+    doc_blank(&preview);
+    doc_add(&preview, ST_TITLE, "%s", cmd->name);
+    doc_add(&preview, ST_NORMAL, "%s", cmd->summary);
+    doc_blank(&preview);
+    doc_add(&preview, ST_LABEL, "사용할 예시");
+    doc_add(&preview, ST_CODE, "%s", item->cmdline);
+    doc_blank(&preview);
+    doc_add(&preview, ST_DIM, "[설명 읽기]에서 옵션과 예시를 확인하세요.");
+    int scroll = 0, first, last, total;
+    draw_region(&preview, &scroll, -1, left, CONTENT_TOP, width,
+                content_height(), &first, &last, &total);
+    doc_free(&preview);
 }
 
 static void render(void)
@@ -929,20 +1007,28 @@ static void render(void)
     bkgdset(' ');
     erase();
     nhits = 0;
+    /* Search content changes shape at the split-view breakpoint, including
+     * resizes delivered while a paste or modal owns keyboard handling. */
+    if (app.screen == SCR_SEARCH) rebuild_search();
 
     /* 0줄: 제목 */
     attron(style_attr(ST_TITLE));
-    int x = put_clipped(0, 2, "EasySeqRun | ESR " ESR_VERSION, COLS - 4);
+    int left = frame_left(), width = frame_width();
+    int x = put_clipped(0, left, "EasySeqRun", width - 12);
     attroff(style_attr(ST_TITLE));
     attron(A_DIM);
     char right[PATH_MAX + 32];
-    snprintf(right, sizeof right, "  현재 디렉터리: %s", app.cwd);
-    put_clipped(0, x + 2, right, COLS - x - 3);
+    snprintf(right, sizeof right, "  %s", app.cwd);
+    put_clipped(0, left + x + 2, right, width - x - 14);
     attroff(A_DIM);
+    attrset(chrome_attr());
+    put_clipped(0, left + width - 8, " 종료 ", 8);
+    hits[nhits++] = (Hit){left + width - 8, 0, 8, 1, ACT_QUIT};
+    attrset(A_NORMAL);
 
     /* 1줄: 탭 */
 
-    int tx = 2;
+    int tx = left;
     for (int tab_index = 0; tab_index < SCR_COUNT; tab_index++) {
         char tab[64];
         snprintf(tab, sizeof tab, "%d %s", tab_index + 1, SCREEN_NAMES[tab_index]);
@@ -974,13 +1060,14 @@ static void render(void)
     scroll = &app.scroll[app.screen];
     if (app.screen == SCR_SEARCH && app.searched && app.nitems > 0) selected = app.selected;
     int first, last, total;
-    draw_region(doc, scroll, selected, 2, CONTENT_TOP, body_width(), content_height(),
+    draw_region(doc, scroll, selected, left, CONTENT_TOP, body_width(), content_height(),
                 &first, &last, &total);
+    draw_search_preview();
 
     /* 3줄: 상태 (실행 판정 + 스크롤 위치) */
     move(4, 0);
     attron(A_DIM);
-    mvhline_set(4, 2, WACS_HLINE, COLS - 4);
+    mvhline_set(4, left, WACS_HLINE, width);
     attroff(A_DIM);
     char status[256];
     snprintf(status, sizeof status, " ");
@@ -993,6 +1080,8 @@ static void render(void)
         } else if (strcmp(now, app.an.input) != 0) {
             snprintf(status, sizeof status, " 입력이 바뀜: Enter로 다시 분석 ");
             st_style = ST_WARN;
+        } else if (run_matches_analysis()) {
+            status[0] = '\0'; /* the result owns its status */
         } else if (app.an.can_run) {
             snprintf(status, sizeof status, " 실행 판정: %s ",
                      app.an.needs_confirm ? "가능 (실행 전 확인 필요)" : "가능");
@@ -1003,7 +1092,7 @@ static void render(void)
         }
     }
     attron(style_attr(st_style) | A_BOLD);
-    int sw = put_clipped(4, 2, status, COLS - 4);
+    int sw = put_clipped(4, left, status, width);
     attroff(style_attr(st_style) | A_BOLD);
     char pos[96];
     if (total > content_height())
@@ -1012,15 +1101,15 @@ static void render(void)
     else
         pos[0] = '\0';
     int pw = display_width(pos);
-    if (pw > 0 && COLS - pw - 2 > sw + 2)
-        put_clipped(4, COLS - pw - 2, pos, pw);
+    if (pw > 0 && width - pw > sw + 2)
+        put_clipped(4, left + width - pw, pos, pw);
 
     draw_actions();
     draw_tutorial();
 
     /* 메시지와 키 안내 */
     attron(style_attr(app.msg_style));
-    put_clipped(LINES - 2, 0, app.msg, COLS);
+    put_clipped(LINES - 2, left, app.msg, width);
     attroff(style_attr(app.msg_style));
     fill_row(LINES - 1, chrome_attr());
     attron(chrome_attr());
@@ -1031,12 +1120,9 @@ static void render(void)
 
     /* 커서 */
     if (app.picker == 2 && app.picker_edit != -2) {
-        char prompt[96];
-        snprintf(prompt, sizeof prompt, app.picker_edit >= 0 ? "값(%s)> " : "인자> ",
-                 app.picker_edit >= 0 ? app.builder.cmd->opts[app.picker_edit].name : "");
-        curs_set(1);
-        draw_edit_region(app.picker_input_y, app.picker_left + 2, app.picker_width - 4, prompt,
-                         app.picker_edit >= 0 ? &app.picker_values[app.picker_edit] : &app.picker_args, 1);
+        int visible = app.picker_edit == -1 || app.picker_value_y[app.picker_edit] >= 0;
+        curs_set(visible);
+        if (visible) draw_picker_values(1);
     } else if (editing) {
         curs_set(1);
         if (app.screen == SCR_SEARCH)
@@ -1244,7 +1330,7 @@ static void do_run(void)
             if (!app.run.proc[i].exited ||
                 (app.run.proc[i].exit_code != 0 &&
                  !(app.run.proc[i].exec_check == EXEC_OK && !strcmp(app.an.segs[i].name, "grep") && app.run.proc[i].exit_code == 1))) success = 0;
-        if (success) { app.tutorial_failed = 0; app.tutorial_step = 5; tutorial_remember(); }
+        if (success) { app.tutorial_failed = 0; app.tutorial_step = 0; tutorial_remember(); }
     }
     copy_str(app.run_input, sizeof app.run_input, app.an.input);
     rebuild_run();
@@ -1293,22 +1379,26 @@ static void rebuild_picker(void)
     }
     const CommandInfo *c = app.builder.cmd;
     wide_to_utf8(app.picker_args.buf, app.picker_args.len, app.builder.args, sizeof app.builder.args);
-    for (int i = 0; i < c->nopts; i++) {
+    for (int i = 0; i < c->nopts; i++)
         wide_to_utf8(app.picker_values[i].buf, app.picker_values[i].len,
                      app.builder.values[i], sizeof app.builder.values[i]);
-        doc_add(d, ST_CODE, "[%c] %s%s%s", app.builder.on[i] ? 'x' : ' ', c->opts[i].name,
+    builder_build(&app.builder, app.picker_preview, sizeof app.picker_preview,
+                  app.picker_error, sizeof app.picker_error);
+    for (int i = 0; i < c->nopts; i++) {
+        doc_add(d, ST_NORMAL, "[%c] %s%s%s", app.builder.on[i] ? 'x' : ' ', c->opts[i].name,
                 c->opts[i].value_name ? "  " : "", c->opts[i].value_name ? c->opts[i].value_name : "");
         doc_mark_last_selectable(d, i);
-        doc_add_ind(d, ST_NORMAL, 2, "%s", c->opts[i].meaning);
-        doc_mark_last_selectable(d, i);
         if (c->opts[i].value_name && app.builder.on[i]) {
-            doc_add_ind(d, ST_CODE, 2, "값: %s", app.builder.values[i][0] ? app.builder.values[i] : "(입력 필요)");
+            doc_add_ind(d, ST_CODE, 2, "값: "); /* editor paints its bounded row */
             doc_mark_last_selectable(d, MAX_OPTIONS + i);
+            if (!strncmp(app.picker_error, c->opts[i].name, strlen(c->opts[i].name)))
+                doc_add_ind(d, ST_BAD, 2, "%s", app.picker_error);
+        }
+        if (i == app.picker_selected) {
+            doc_add_ind(d, ST_DIM, 2, "%s", c->opts[i].meaning);
         }
         doc_blank(d);
     }
-    builder_build(&app.builder, app.picker_preview, sizeof app.picker_preview,
-                  app.picker_error, sizeof app.picker_error);
 }
 
 static void picker_open(int kind)
@@ -1380,7 +1470,7 @@ static void picker_mouse(const MEVENT *ev)
     }
     if (app.picker == 2 && ev->y == app.picker_input_y &&
         ev->x > app.picker_left && ev->x < app.picker_left + app.picker_width - 1) {
-        if (app.picker_edit == -2) app.picker_edit = -1;
+        app.picker_edit = -1;
         return;
     }
     if (ev->y < app.picker_doc_top || ev->y >= app.picker_doc_top + app.picker_doc_height ||
@@ -1409,6 +1499,7 @@ static void picker_key(int is_fn, wint_t ch)
     }
     if (app.picker == 2 && app.picker_edit != -2) {
         if (enter) { app.picker_edit = -2; return; }
+        app.picker_follow = 1;
         edit_key(app.picker_edit >= 0 ? &app.picker_values[app.picker_edit] : &app.picker_args, is_fn, ch);
         return;
     }
@@ -1503,13 +1594,13 @@ static void handle_mouse(void)
         return;
     }
     if (app.show_help) return;
-    if (ev.y == 3) {
+    if (ev.y == 3 && ev.x >= frame_left() && ev.x < frame_left() + frame_width()) {
         if (app.screen == SCR_DETAIL) go_screen(SCR_SEARCH);
         if (app.screen == SCR_FLOW) go_screen(SCR_RUN);
         app.editing[app.screen] = 1;
         return;
     }
-    if (app.screen == SCR_SEARCH && ev.x > 0 && ev.x < COLS - 1 &&
+    if (app.screen == SCR_SEARCH && ev.x >= frame_left() - 2 && ev.x < frame_left() + body_width() &&
         ev.y >= CONTENT_TOP && ev.y < LINES - FOOTER_ROWS) {
         int nv;
         const Doc *d = &app.docs[SCR_SEARCH];
@@ -1556,6 +1647,7 @@ static int handle_paste_key(int is_fn, wint_t ch)
     else if (!app.picker && !app.show_help && !app.overlay && app.editing[app.screen])
         e = app.screen == SCR_RUN ? &app.cmdline : app.screen == SCR_SEARCH ? &app.query : NULL;
     if (e) {
+        if (app.picker == 2) app.picker_follow = 1;
         char bytes[MAX_INPUT_BYTES * 4 + 1];
         if (edit_bytes(e) + wide_to_utf8(paste_text, paste_length, bytes, sizeof bytes) > MAX_INPUT_BYTES) {
             set_msg(ST_WARN, "붙여넣기는 최대 256바이트입니다. 입력을 줄여 주세요."); return 1;
@@ -1830,16 +1922,18 @@ int ui_main(const CommandDB *db, const AllowList *al, int timeout_sec)
         start_color();
         use_default_colors();
         init_pair(CP_TITLE, COLORS >= 256 ? 209 : COLOR_YELLOW, -1);
-        init_pair(CP_OK, COLOR_GREEN, -1);
-        init_pair(CP_BAD, COLOR_RED, -1);
-        init_pair(CP_WARN, COLOR_YELLOW, -1);
-        init_pair(CP_CODE, COLOR_CYAN, -1);
+        init_pair(CP_OK, COLORS >= 256 ? 114 : COLOR_GREEN, -1);
+        init_pair(CP_BAD, COLORS >= 256 ? 203 : COLOR_RED, -1);
+        init_pair(CP_WARN, COLORS >= 256 ? 221 : COLOR_YELLOW, -1);
+        init_pair(CP_CODE, COLORS >= 256 ? 117 : COLOR_CYAN, -1);
         init_pair(CP_STATIC, COLOR_MAGENTA, -1);
         init_pair(CP_REAL, COLOR_GREEN, -1);
         init_pair(CP_THEORY, COLOR_BLUE, -1);
         init_pair(CP_CHROME, COLOR_WHITE, -1);
         init_pair(CP_ACTIVE, COLOR_BLACK, COLORS >= 256 ? 209 : COLOR_YELLOW);
         init_pair(CP_INPUT, COLOR_WHITE, COLORS >= 256 ? 235 : -1);
+        init_pair(CP_SELECTED, COLOR_WHITE, COLORS >= 256 ? 238 : COLOR_BLUE);
+        init_pair(CP_MUTED, COLORS >= 256 ? 248 : COLOR_WHITE, -1);
     }
 
     /* 종료 시그널을 받으면 플래그만 세우고, 아래 반복문에서 정상 종료 경로로 나간다.

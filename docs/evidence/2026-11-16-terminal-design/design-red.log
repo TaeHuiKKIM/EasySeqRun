@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/src/tests/design_check.py", line 28, in <module>
+    for size in [(80,24), (100,30), (140,40)]: journey(*size)
+                                               ^^^^^^^^^^^^^^
+  File "/src/tests/design_check.py", line 10, in journey
+    assert t.locate('종료')[1] == 0, 'Exit must stay in header'
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Exit must stay in header

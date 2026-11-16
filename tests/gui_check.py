@@ -35,10 +35,12 @@ def check_highlight(t):
                     for n in range(w): cells[x+n, y] = (fg, bg)
                     if bg == 209: warm.extend((x + n, y) for n in range(w))
                     x += w
-    assert cells[2, len(raw)-5] == (209, None), 'Primary border must match its accent without background fill'
-    assert cells[24, len(raw)-4][1] == 235, 'Secondary action needs a bounded neutral surface'
+    label_x, label_y = t.locate('> 설명 읽기')
+    left = label_x - (20 - width('> 설명 읽기')) // 2
+    assert cells[left, label_y-1][1] == 209, 'Primary border and surface must be continuous'
+    assert cells[3, len(raw)-4][1] == 235, 'Secondary action needs a bounded neutral surface'
     assert warm, 'Primary action has no highlight'
-    assert all(3 <= x < 21 and y == len(raw)-4 for x,y in warm), warm
+    assert all(left <= x < left + 20 and label_y-1 <= y <= label_y+1 for x,y in warm), warm
 
 def run():
     with tempfile.TemporaryDirectory(prefix='esr-gui-') as work:
@@ -52,9 +54,9 @@ def run():
                 rows = t.text().splitlines()
                 row = rows[-4]
                 return width(row[:row.index(label)]), len(rows) - 4
-            quit_pos = footer_pos('종료')
+            quit_pos = t.locate('종료')
             t.click('3 구성/실행')
-            assert footer_pos('종료') == quit_pos, 'Quit button moved between pages'
+            assert t.locate('종료') == quit_pos, 'Quit button moved between pages'
             t.open_help()
             t.expect('도움말')
             assert '[x]' in t.text(), 'Help is not a closeable popup'
@@ -64,7 +66,7 @@ def run():
             t.click('[ 닫기 ]')
             t.click('1 찾기')
             t.click('검색어>'); t.send('복사\r')
-            assert footer_pos('종료') == quit_pos, 'Quit moved after search'
+            assert t.locate('종료') == quit_pos, 'Quit moved after search'
             t.snapshot('gui-search-100x30')
             check_highlight(t)
             print('PASS primary color confined to button interior')

@@ -35,3 +35,5 @@
 [2026-11-16 추가 사용자 감사](troubleshooting/2026-11-16-user-audit.md) — 5e879a5에서 재현된 문제 9건과 개선 후보 3건. 제품 수정 전 기록.
 
 [2026-11-16 사용자 감사 후속 수정](troubleshooting/2026-11-16-user-fixes.md). 이전 감사의 미해결 표시는 당시 상태이며 후속 수정/검증을 함께 확인한다.
+
+최신 화면 개선: [터미널 디자인 변경](changes/2026-11-16-terminal-design.md), [계획](plans/2026-11-16-terminal-design.md), [실패와 수정](troubleshooting/2026-11-16-terminal-design.md), [최종 검증·촬영 상태](evidence/2026-11-16-terminal-design/README.md). 이전 기능/감사 기록은 당시 버전의 이력으로 보존한다.

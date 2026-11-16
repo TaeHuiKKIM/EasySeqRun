@@ -1,0 +1,37 @@
+python3 tests/design_check.py
+Traceback (most recent call last):
+  File "/src/tests/design_check.py", line 45, in <module>
+    resize_and_focus()
+  File "/src/tests/design_check.py", line 10, in resize_and_focus
+    t.resize(80,24); t.expect('head -n 2 fruits.txt')
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/src/tests/mouse_check.py", line 39, in expect
+    assert text in self.text(), f'Missing {text!r}\n{self.text()}'
+           ^^^^^^^^^^^^^^^^^^^
+AssertionError: Missing 'head -n 2 fruits.txt'
+  EasySeqRun    /tmp/esr-design-focus-74n7m9k5                         종료
+  > 1 찾기            2 설명            3 구성/실행       4 연결 원리
+
+    검색어> head
+   ───────────────────────────────────────────────────────────────────────────
+  검색 결과: head
+>   입력의 앞부분만 출력합니다. (기본 10줄)
+      head | 명령어 이름
+
+
+
+
+
+
+
+
+
+
+  2/4 명령을 고르고 [설명 읽기]를 누르세요.                        건너뛰기
+  ┌────────────┐ ┌──────────────┐
+  │ 다시 입력  │ │  명령 목록   │                             > 설명 읽기
+  └────────────┘ └──────────────┘
+
+
+
+make: *** [Makefile:83: design-test] Error 1

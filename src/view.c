@@ -883,26 +883,31 @@ void view_tui_home(Doc *d)
     doc_add(d, ST_TITLE, "검색창에 할 일을 입력하세요. 예: 복사, 줄 수");
 }
 
-static void tui_search_item(Doc *d, int id, const char *cmd, const char *rel,
-                             const char *summary)
+static void tui_search_item(Doc *d, int id, const char *name, const char *cmd,
+                            const char *rel, const char *summary, int selected)
 {
-    doc_add_ind(d, ST_CODE, 2, "%s", cmd);
+    doc_add_ind(d, ST_NORMAL, 2, "%s", summary);
     doc_mark_last_selectable(d, id);
-    doc_add_ind(d, ST_NORMAL, 4, "%s | %s", rel, summary);
+    doc_add_ind(d, ST_DIM, 4, "%s | %s", name, rel);
     doc_mark_last_selectable(d, id);
+    if (id == selected) {
+        doc_add_ind(d, ST_CODE, 4, "%s", cmd);
+        doc_mark_last_selectable(d, id);
+    }
     doc_blank(d);
 }
 
 int view_tui_search(Doc *d, const CommandDB *db, const SearchOutput *so,
                     const char *query, SearchItem *items, int selected)
 {
-    (void)db;
     doc_clear(d);
     int n = 0;
     doc_add(d, ST_TITLE, "검색 결과: %s", query);
     for (int i = 0; i < so->nmatch && n < MAX_SEARCH_ITEMS; i++) {
         const SearchMatch *m = &so->matches[i];
-        tui_search_item(d, n, m->cmdline, m->name_match ? "명령어 이름" : relation_label(m->rel), m->summary);
+        tui_search_item(d, n, db->cmds[m->cmd_index].name, m->cmdline,
+                        m->name_match ? "명령어 이름" : relation_label(m->rel),
+                        m->summary, selected);
         items[n++] = (SearchItem){m->cmd_index, m->cmdline};
     }
     if (n == 0) {
@@ -912,7 +917,6 @@ int view_tui_search(Doc *d, const CommandDB *db, const SearchOutput *so,
         doc_add(d, ST_DIM, "예: 복사, 줄 수, ls");
         return 0;
     }
-    (void)selected; /* selection is indicated by the renderer, not repeated prose */
     if (so->keyword && so->keyword->note) {
         doc_blank(d);
         doc_add_bullet(d, ST_WARN, 0, "%s", so->keyword->note);
@@ -983,44 +987,79 @@ void view_tui_analysis(Doc *d, const Analysis *a)
     if (a->parts_truncated) doc_add(d, ST_DIM, "일부 설명을 생략했습니다.");
 }
 
+/* Only generated headings delimit sections. Program output may contain identical
+ * words (or whole headings) and must never be interpreted as document structure. */
+static int tui_heading(const DocLine *line, const char *prefix)
+{
+    return line->style == ST_LABEL &&
+           strncmp(line->text, prefix, strlen(prefix)) == 0;
+}
+
 void view_tui_result(Doc *d, const CommandDB *db, const Analysis *a,
                      const RunResult *r, const char *cwd)
 {
-    /* 출력, 오류, 종료 상태와 쉬운 안내는 원본 결과를 그대로 사용한다.
-     * 긴 실행 메타데이터만 상세 화면으로 옮긴다. */
     Doc full;
     doc_init(&full);
     view_result(&full, db, a, r, cwd);
     if (d->n > 0) doc_blank(d);
     doc_set_anchor(d);
     doc_add(d, ST_REAL, "[실행 결과]");
-    doc_add(d, ST_DIM, "실제로 실행해서 받은 결과입니다. 휠로 아래 내용을 볼 수 있습니다.");
+
+    int failed = 0, no_match = 0, uncertain = 0;
     for (int i = 0; i < r->ncmds; i++) {
-        char st[512];
-        describe_status(&r->proc[i], seg_info(db, a, i), i, r, st, sizeof st);
-        doc_add_ind(d, proc_failed(&r->proc[i]) ? ST_WARN : ST_OK, 2,
-                    "%s: %s", a->segs[i].name, st);
+        const ProcRecord *p = &r->proc[i];
+        int grep_empty = p->exec_check == EXEC_OK && p->exited &&
+                         p->exit_code == 1 && !strcmp(a->segs[i].name, "grep");
+        if (grep_empty) no_match = 1;
+        else if (proc_failed(p)) failed = 1;
+        if (p->pid <= 0 || !p->reaped || p->exec_check != EXEC_OK ||
+            (!p->exited && !p->signaled)) uncertain = 1;
     }
-    int keep = 0;
+    if (r->setup_failed)
+        doc_add(d, ST_BAD, "실행 준비 오류: %s", r->setup_error);
+    else if (r->timed_out)
+        doc_add(d, ST_WARN, "시간 초과로 실행을 중단했습니다. 받은 출력까지 표시합니다.");
+    else if (failed)
+        doc_add(d, ST_BAD, "명령 실행에 실패했습니다. 아래 안내와 오류를 확인하세요.");
+    else if (uncertain)
+        doc_add(d, ST_WARN, "실행 상태를 확인하지 못했습니다. 자세히 읽기에서 기록을 확인하세요.");
+    else if (no_match)
+        doc_add(d, ST_NORMAL, "일치하는 줄이 없습니다. grep 검색을 마쳤습니다.");
+    else
+        doc_add(d, ST_OK, "실행을 마쳤습니다.");
+
+    int output_start = -1, output_end = full.n, hint_start = -1;
     for (int i = 0; i < full.n; i++) {
-        const DocLine *line = &full.lines[i];
-        if (line->style == ST_LABEL && strncmp(line->text, "  표준 출력", strlen("  표준 출력")) == 0) keep = 1;
-        if (line->style == ST_LABEL && strcmp(line->text, "  종료 상태 (waitpid로 확인)") == 0) keep = 0;
-        if (line->style == ST_LABEL && strcmp(line->text, "  안내") == 0) {
-            keep = i + 1 < full.n && !strstr(full.lines[i + 1].text, "(덧붙일 안내 없음)");
-        }
-        if (line->style == ST_LABEL && strncmp(line->text, "  표준 오류 (", strlen("  표준 오류 (")) == 0 && i + 1 < full.n &&
-            strcmp(full.lines[i + 1].text, "      (없음)") == 0) {
-            i++;
-            continue;
-        }
-        if (line->style == ST_DIM && (strstr(line->text, "(덧붙일 안내 없음)") ||
-            strstr(line->text, "[4 연결 원리] 화면에서"))) continue;
-        if (keep) {
+        if (output_start < 0 && tui_heading(&full.lines[i], "  표준 출력"))
+            output_start = i;
+        if (tui_heading(&full.lines[i], "  종료 상태 (waitpid로 확인)"))
+            output_end = i;
+        if (tui_heading(&full.lines[i], "  안내")) hint_start = i + 1;
+    }
+    /* Explain recoverable errors before the captured output, preserving every
+     * generated hint, including pipeline and timeout warnings. */
+    if (hint_start >= 0) {
+        for (int i = hint_start; i < full.n; i++) {
+            const DocLine *line = &full.lines[i];
+            if (line->style == ST_DIM &&
+                (strstr(line->text, "(덧붙일 안내 없음)") ||
+                 strstr(line->text, "[4 연결 원리] 화면에서"))) continue;
             doc_copy_line(d, line);
         }
     }
-    if (r->setup_failed) doc_add(d, ST_BAD, "실행 준비 오류: %s", r->setup_error);
+    if (output_start >= 0) {
+        for (int i = output_start; i < output_end; i++) {
+            const DocLine *line = &full.lines[i];
+            if (tui_heading(line, "  표준 오류 (") && i + 1 < output_end &&
+                full.lines[i + 1].style == ST_DIM &&
+                !strcmp(full.lines[i + 1].text, "      (없음)")) {
+                i++;
+                continue;
+            }
+            doc_copy_line(d, line);
+        }
+    }
+    doc_add(d, ST_DIM, "종료 상태와 실행 기록은 자세히 읽기에서 확인하세요.");
     doc_free(&full);
 }
 

@@ -67,7 +67,7 @@ def f12(t,w):
 def f13(t,w):
  t.click('3 구성/실행');t.send('a'*257);t.expect('최대 256바이트')
  t.send('\x15'+'가'*86);t.expect('최대 256바이트')
- t.send('\x15pwd\r');t.click('[ 실행하기 ]');t.expect('종료 코드 0 (성공)')
+ t.send('\x15pwd\r');t.click('[ 실행하기 ]');t.expect('실행을 마쳤습니다')
 
 cases={f.__name__:f for f in (f03,f04,f05,f06,f07,f11,f12,f13)}
 failed=0

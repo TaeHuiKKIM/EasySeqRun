@@ -1,0 +1,6 @@
+python3 tests/design_check.py
+PASS resize preserves selected example without duplication
+PASS typed/pasted option value returns into view after scrolling
+PASS design journey 80x24: header, search, fields, output, details, resize
+PASS design journey 100x30: header, search, fields, output, details, resize
+PASS design journey 140x40: header, search, fields, output, details, resize

@@ -1,0 +1,59 @@
+{
+  "captured_date": "2026-11-16",
+  "base_commit": "9ff5ffb1f58c2abfc2b32d3e175a9e3e6d3babc4",
+  "source_state": "design changes in the commit containing this file",
+  "method": "Actual ncursesw program via ttyd/xterm.js; browser screenshot, no redrawing",
+  "viewport": [
+    1280,
+    720
+  ],
+  "device_pixel_ratio": 2,
+  "terminal_font_size": 18,
+  "images": [
+    {
+      "file": "options.jpg",
+      "sha256": "ad9b822a00c5be941968380e08576f659189aba38c2c48fc0d696c1ea46c7c65",
+      "terminal_size": [
+        120,
+        30
+      ]
+    },
+    {
+      "file": "run.jpg",
+      "sha256": "9192f7d3e228e095db1321be0f93f2e7687286d519f33721c7ee64e512a0aff0",
+      "terminal_size": [
+        120,
+        30
+      ]
+    },
+    {
+      "file": "search.jpg",
+      "sha256": "bffc3187f4707ea98e6fadc1b6a6212416b0b91ada9f8c8da8da0b48e74baf50",
+      "terminal_size": [
+        120,
+        30
+      ]
+    },
+    {
+      "file": "small.jpg",
+      "sha256": "997fba632e6095f8466d3dbcab8d938442a2581b2c6ed3c7587d537c340f03b4",
+      "terminal_size": [
+        80,
+        24
+      ]
+    },
+    {
+      "file": "undersized.jpg",
+      "sha256": "ed7810ed2043aba5883679b17edb4b48b1130524c134f38fc6a37a03d8abf897",
+      "terminal_size": [
+        60,
+        15
+      ]
+    }
+  ],
+  "source_sha256": {
+    "src/ui.c": "df081ae22ef620d573da0afd04efe948df4a2b9060628709bd7f1c701fda8a17",
+    "src/view.c": "77f4ff2b175d76e665ee06be184a0c6972c177d980cd92fcb6fd4c8ab850b17d",
+    "esr": "0de5ca32da8175f4484c75fdf221e12d5cf2c4e18409bd83fdcf6ca80e5649ee"
+  }
+}

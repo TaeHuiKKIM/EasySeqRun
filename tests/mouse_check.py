@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import time
 import unicodedata
+import shlex
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -16,11 +17,12 @@ def width(s):
 
 class Terminal:
     """Use tmux's actual terminal grid for reliable Korean wide-cell captures."""
-    def __init__(self, cwd, cols=100, rows=30):
+    def __init__(self, cwd, cols=100, rows=30, data_dir=None):
         self.name = 'esr_mouse_' + str(os.getpid())
         self.cwd = pathlib.Path(cwd)
+        data_arg = ' -d ' + shlex.quote(str(data_dir)) if data_dir else ''
         self.tmux('new-session', '-d', '-s', self.name, '-x', str(cols), '-y', str(rows),
-            f"cd '{cwd}' && export LC_ALL=C.UTF-8 TERM=xterm-256color XDG_CONFIG_HOME='{cwd}/.config'; stty -g > before; '{ROOT}/esr'; echo $? > exit; stty -g > after; sleep 60")
+            f"cd '{cwd}' && export LC_ALL=C.UTF-8 TERM=xterm-256color XDG_CONFIG_HOME='{cwd}/.config'; stty -g > before; '{ROOT}/esr'{data_arg}; echo $? > exit; stty -g > after; sleep 60")
         self.drain()
         self.expect('검색어>')  # wait for app readiness, not an arbitrary startup delay
     def tmux(self, *args):
@@ -50,6 +52,10 @@ class Terminal:
         time.sleep(.3)
         self.drain()
     def click(self, text, double=False):
+        if text == '[ 종료 ]':
+            row = self.text().splitlines()[0]
+            self.mouse(width(row[:row.index('종료')]), 0, double=double)
+            return
         if text.startswith('[ ') and text.endswith(' ]'):
             # Real framed action labels have no decorative brackets.
             # Home shortcuts retain their literal brackets.
@@ -111,7 +117,7 @@ def run():
             t.expect('실행 판정: 가능')
             t.click('[ 실행하기 ]')
             t.expect('[실행 결과]')
-            t.expect('종료 코드 0 (성공)')
+            t.expect('실행을 마쳤습니다')
             t.snapshot('run-100x30')
             t.click('4 연결 원리')
             t.click('[ 자세히 읽기 ]')
@@ -140,11 +146,11 @@ def run():
             t.click('검색어>')
             t.send('\x15복사')
             t.send('\r')
-            t.expect('>   cp -v fruits.txt backup.txt')
+            t.expect('cp -v fruits.txt backup.txt')
             t.snapshot('search-100x30')
-            t.click('mv -v memo.txt memo_old.txt')
-            t.expect('>   mv -v memo.txt memo_old.txt')
-            t.click('cp -v fruits.txt backup.txt', double=True)
+            t.click('mv |')
+            t.expect('mv -v memo.txt memo_old.txt')
+            t.click('cp |', double=True)
             t.expect('명령어 cp')
             t.snapshot('detail-brief-100x30')
             t.click('[ 이 명령 사용 ]')
@@ -183,7 +189,7 @@ def run():
             t.click('1 찾기')
             t.click('검색어>')
             t.send('\x15복사\r')
-            t.expect('>   cp -v fruits.txt backup.txt')
+            t.expect('cp -v fruits.txt backup.txt')
             t.mouse(30, 10, button=65)
             t.click('[ 설명 읽기 ]')
             t.expect('명령어 cp')

@@ -64,7 +64,7 @@ check "T1 시작 화면" "검색어>" "1 찾기" "검색창에 할 일을 입력
 text "복사"; keys Enter
 check "T2 한글 검색어 입력과 결과" "cp -v fruits.txt backup.txt" "함께 알아볼 명령" "원본은 그대로 남음"
 keys Down
-check "T3 아래 키로 선택 이동 -> 미리 보기 mv" ">   mv -v memo.txt memo_old.txt"
+check "T3 아래 키로 선택 이동 -> 미리 보기 mv" "mv -v memo.txt memo_old.txt"
 keys Up; keys Enter
 check "T4 Enter -> 설명 화면" "명령어 cp" "[고정 예시]" "실행 허용"
 keys r
@@ -78,7 +78,7 @@ check "T6b n -> 취소" "실행을 취소했습니다"
 keys e; keys C-u; text "cat input.txt | wc -l"; keys Enter
 check "T7 분석: 실행 가능" "실행 판정: 가능" "파이프"
 keys Enter
-check "T8 실행: 결과와 종료 상태" "[실행 결과]" "종료 코드 0 (성공)"
+check "T8 실행: 결과와 종료 상태" "[실행 결과]" "실행을 마쳤습니다"
 keys o; keys Home
 screen_text | grep -q "명령: cat input.txt | wc -l" && pass "T8b 위로 스크롤하면 구성 설명" || fail "T8b"
 keys End
@@ -99,7 +99,10 @@ keys NPage
 check "T10a 아래로 넘기면 실행 기록" "[실행 기록]" "fork() 반환값으로 받은 자식 PID"
 keys d; keys d; keys End
 check "T10b 상세 마지막 함수" "waitpid"
-keys PPage
+for _ in 1 2 3 4 5 6; do
+    screen_text | grep -q '\[일반 원리\]' && break
+    keys Up
+done
 check "T10c 일반 원리 구분" "[일반 원리]"
 
 keys 3; keys e; keys C-u; text "grep 바나나 korean.txt"; keys Enter; keys Enter; keys End

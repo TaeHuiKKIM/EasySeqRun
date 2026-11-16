@@ -20,8 +20,8 @@ with tempfile.TemporaryDirectory(prefix='esr-tutorial-') as work:
         t.click('[ 이 명령 사용 ]'); t.expect('4/4')
         t.expect('명령> wc -l input.txt')
         assert '[실행 결과]' not in t.text(), 'Tutorial executed automatically'
-        t.click('[ 실행하기 ]'); t.expect('완료')
-        t.expect('종료 코드 0 (성공)')
+        t.click('[ 실행하기 ]'); t.expect('실행을 마쳤습니다');assert '4/4' not in t.text()
+        t.expect('실행을 마쳤습니다')
         t.snapshot('tutorial-complete-100x30')
         t.click('[ 종료 ]'); t.wait_exit()
         print('PASS real search/select/load/run advances tutorial without auto-execution')
