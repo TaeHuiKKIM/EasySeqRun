@@ -766,11 +766,12 @@ static void rebuild_flow(void)
         doc_add_ind(d, ST_CODE, 2, "%s", now);
         return;
     }
+    const Analysis *analysis = app.analyzed ? &app.an : NULL;
+    const RunResult *run = run_matches_analysis() ? &app.run : NULL;
     if (app.flow_detail)
-        view_tui_flow_detail(&app.docs[SCR_FLOW], app.analyzed ? &app.an : NULL,
-                             run_matches_analysis() ? &app.run : NULL);
+        view_tui_flow_detail(&app.docs[SCR_FLOW], analysis, run);
     else
-        view_tui_flow(&app.docs[SCR_FLOW], app.analyzed ? &app.an : NULL);
+        view_tui_flow(&app.docs[SCR_FLOW], analysis, run);
 }
 
 static void rebuild_all(void)

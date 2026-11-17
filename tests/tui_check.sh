@@ -93,17 +93,13 @@ CH=$(ps -o pid= --ppid "$PID" | wc -l)
 [ "$FD1" == "$FD2" ] && [ "$CH" -eq 0 ] && pass "T9 5번 더 실행 후 ESR의 fd($FD1->$FD2), 남은 자식 $CH개" \
     || fail "T9 정리" "fd $FD1->$FD2, 자식 $CH"
 
-keys 4; keys d
-check "T10 연결 원리 화면: 이번 명령 기준 그림" "자식 1: cat input.txt" "[ 파이프: 명령 연결 통로 ]" "자식 2: wc -l"
-keys NPage
-check "T10a 아래로 넘기면 실행 기록" "[실행 기록]" "fork() 반환값으로 받은 자식 PID"
-keys d; keys d; keys End
-check "T10b 상세 마지막 함수" "waitpid"
-for _ in 1 2 3 4 5 6; do
-    screen_text | grep -q '\[일반 원리\]' && break
-    keys Up
-done
-check "T10c 일반 원리 구분" "[일반 원리]"
+keys 4; keys Home
+check "T10 간단 흐름: 파일과 통로, 실제 출력" "[ 파일 input.txt ]" "파이프의 쓰기 끝" "실제 출력: 6" "센 과정 예시: 0 -> 1 -> 2 -> 3 -> ... -> 6"
+keys d
+check "T10a 상세 흐름: 명령별 입출력" "자식 1: cat input.txt" "[ 파이프: 명령 연결 통로 ]" "자식 2: wc -l"
+keys End
+check "T10b 상세 흐름: 종료 상태와 실행 순서" "명령 연결 파이프" "[핵심 실행 순서]" "fork 2회" "waitpid"
+if screen_text | grep -qF '[일반 원리]'; then fail "T10c 중복 원리 표 제거"; else pass "T10c 중복 원리 표 제거"; fi
 
 keys 3; keys e; keys C-u; text "grep 바나나 korean.txt"; keys Enter; keys Enter; keys End
 check "T11 한글 인자 실행과 한글 출력" "      바나나"

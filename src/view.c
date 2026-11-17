@@ -16,6 +16,7 @@
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* 표의 칸 폭 (터미널 칸 수) */
@@ -1063,7 +1064,51 @@ void view_tui_result(Doc *d, const CommandDB *db, const Analysis *a,
     doc_free(&full);
 }
 
-void view_tui_flow(Doc *d, const Analysis *a)
+/* 파일 하나를 내용 변환 없이 보내고, 다음 명령은 줄바꿈만 세는 경우. */
+static const char *tui_line_count_file(const Analysis *a)
+{
+    if (!a->can_run || a->plan.ncmds != 2 || a->has_redirect ||
+        a->plan.nwords[0] != 2 || a->plan.nwords[1] != 2 ||
+        strcmp(a->plan.words[0][0], "cat") || strcmp(a->plan.words[1][0], "wc") ||
+        strcmp(a->plan.words[1][1], "-l") || a->plan.words[0][1][0] == '-')
+        return NULL;
+    return a->plan.words[0][1];
+}
+
+static void add_tui_line_count(Doc *d, const RunResult *r)
+{
+    if (!r || r->setup_failed || r->timed_out || r->ncmds != 2 ||
+        !r->out.data || !r->out.len || r->out.truncated)
+        return;
+    for (int i = 0; i < r->ncmds; i++) {
+        const ProcRecord *p = &r->proc[i];
+        if (!p->reaped || p->exec_check != EXEC_OK || !p->exited || p->exit_code != 0)
+            return;
+    }
+
+    const char *digits = r->out.data + strspn(r->out.data, " \t");
+    if (*digits < '0' || *digits > '9') return;
+    char *end;
+    errno = 0;
+    unsigned long long count = strtoull(digits, &end, 10);
+    if (errno == ERANGE || end + strspn(end, " \t\r\n") != r->out.data + r->out.len)
+        return;
+
+    doc_blank(d);
+    doc_add(d, ST_REAL, "실제 출력: %llu", count);
+    if (count == 0)
+        doc_add_ind(d, ST_NORMAL, 2, "줄바꿈이 없어서 0을 출력했어요.");
+    else if (count == 1)
+        doc_add_ind(d, ST_NORMAL, 2, "센 과정 예시: 0 -> 1");
+    else if (count == 2)
+        doc_add_ind(d, ST_NORMAL, 2, "센 과정 예시: 0 -> 1 -> 2");
+    else if (count == 3)
+        doc_add_ind(d, ST_NORMAL, 2, "센 과정 예시: 0 -> 1 -> 2 -> 3");
+    else
+        doc_add_ind(d, ST_NORMAL, 2, "센 과정 예시: 0 -> 1 -> 2 -> 3 -> ... -> %llu", count);
+}
+
+void view_tui_flow(Doc *d, const Analysis *a, const RunResult *r)
 {
     doc_clear(d);
     doc_add(d, ST_TITLE, "데이터는 어디로 이동할까요?");
@@ -1086,6 +1131,17 @@ void view_tui_flow(Doc *d, const Analysis *a)
     doc_add(d, ST_LABEL, "입력한 명령");
     doc_add_ind(d, ST_CODE, 2, "%s", a->input);
     doc_blank(d);
+    const char *file = tui_line_count_file(a);
+    if (file) {
+        doc_add_ind(d, ST_CODE, 2, "[ 파일 %s ]", file);
+        doc_add_ind(d, ST_NORMAL, 4, "cat이 파일 내용을 읽어 파이프의 쓰기 끝으로 보내요.");
+        doc_add_ind(d, ST_NORMAL, 4, "wc -l은 읽기 끝에서 받아 줄바꿈을 하나씩 세요.");
+        doc_add_ind(d, ST_NORMAL, 4, "입력이 끝나면 wc -l이 센 값을 화면에 출력해요.");
+        add_tui_line_count(d, r);
+        doc_blank(d);
+        doc_add(d, ST_DIM, "두 명령의 연결과 종료 상태는 [자세히 읽기]에서 볼 수 있어요.");
+        return;
+    }
     if (a->has_in_redir) {
         doc_add_ind(d, ST_CODE, 2, "[ 파일 %s ]", a->in_target);
         doc_add_ind(d, ST_DIM, 4, "| 파일 내용을 첫 명령에 전달");
@@ -1105,80 +1161,63 @@ void view_tui_flow(Doc *d, const Analysis *a)
     else doc_add_ind(d, ST_CODE, 2, "[ EasySeqRun 화면 ]");
     doc_blank(d);
     doc_add(d, ST_DIM, "입력한 명령의 연결을 그린 그림입니다. 실행 내부를 추적한 기록은 아닙니다.");
-    doc_add(d, ST_DIM, "PID, fd, 함수별 설명은 [자세히 읽기]에서 볼 수 있습니다.");
+    doc_add(d, ST_DIM, "명령별 종료 상태와 연결 방법은 [자세히 읽기]에서 볼 수 있습니다.");
 }
 
 static void add_tui_runtime_record(Doc *d, const Analysis *a, const RunResult *r)
 {
-    doc_add(d, ST_REAL, "[실행 기록] 이번 실행에서 확인한 핵심 값입니다. (내부 보조 통로는 생략)");
+    doc_blank(d);
+    doc_add(d, ST_REAL, "[실행 기록] 명령별 종료 상태");
     if (r->setup_failed)
-        doc_add_ind(d, ST_BAD, 2, "준비 과정 오류: %s", r->setup_error);
-
-    char v[128];
-    doc_add_ind(d, ST_LABEL, 2, "fork() 반환값으로 받은 자식 PID");
-    for (int i = 0; i < r->ncmds; i++) {
-        char k[MAX_WORD_BYTES + 32];
-        snprintf(k, sizeof k, "자식 %d (%s)", i + 1, a->segs[i].name);
-        if (r->proc[i].pid > 0)
-            snprintf(v, sizeof v, "%d", (int)r->proc[i].pid);
-        else
-            snprintf(v, sizeof v, "만들지 못함");
-        kv(d, ST_NORMAL, 4, k, v);
-    }
-
-    if (r->fd_link[0] >= 0) {
-        snprintf(v, sizeof v, "%d / %d (읽기 끝 / 쓰기 끝)", r->fd_link[0], r->fd_link[1]);
-        kv(d, ST_NORMAL, 4, "명령 연결 파이프", v);
-    }
+        doc_add_ind(d, ST_BAD, 2, "실행을 준비하지 못했습니다: %s", r->setup_error);
+    if (r->timed_out)
+        doc_add_ind(d, ST_WARN, 2, "시간 제한(%d초)을 넘겼습니다.", r->timeout_sec);
 
     for (int i = 0; i < r->ncmds; i++) {
         const ProcRecord *p = &r->proc[i];
-        char k[MAX_WORD_BYTES + 32];
-        snprintf(k, sizeof k, "%s 종료 상태", a->segs[i].name);
-        if (!p->reaped)
-            snprintf(v, sizeof v, "회수하지 않음");
+        char status[128];
+        if (p->pid <= 0)
+            snprintf(status, sizeof status, "실행하지 않음");
+        else if (!p->reaped)
+            snprintf(status, sizeof status, "종료 상태를 확인하지 못함");
+        else if (p->exec_check == EXEC_FAILED)
+            snprintf(status, sizeof status, "실행 준비 실패 (%s)", fail_stage_name(p->fail_stage));
         else if (p->exited)
-            snprintf(v, sizeof v, "종료 코드 %d (%s)", p->exit_code,
+            snprintf(status, sizeof status, "종료 코드 %d (%s)", p->exit_code,
                      p->exit_code == 0 ? "성공" :
-                     !strcmp(a->segs[i].name, "grep") && p->exit_code == 1 ? "일치하는 줄 없음" : "실패: 결과 화면의 오류 확인");
+                     !strcmp(a->segs[i].name, "grep") && p->exit_code == 1 ?
+                     "일치하는 줄 없음" : "실패: 결과 화면의 오류 확인");
         else if (p->signaled)
-            snprintf(v, sizeof v, "시그널 %d(%s)로 종료%s", p->signo, signal_name_ko(p->signo),
-                     p->killed_by_esr ? " (ESR이 보냄)" : "");
+            snprintf(status, sizeof status, "시그널 %d(%s)로 종료%s", p->signo,
+                     signal_name_ko(p->signo), p->killed_by_esr ? " (ESR이 보냄)" : "");
         else
-            snprintf(v, sizeof v, "알 수 없음");
-        kv(d, ST_NORMAL, 4, k, v);
+            snprintf(status, sizeof status, "알 수 없는 종료 상태");
+        doc_add_ind(d, ST_NORMAL, 2, "%s: %s", a->segs[i].display, status);
     }
+
+    for (int i = 0; i < r->ncmds; i++)
+        if (r->proc[i].pid > 0)
+            doc_add_ind(d, ST_DIM, 2, "%s PID: %d", a->segs[i].name, (int)r->proc[i].pid);
+    if (r->fd_link[0] >= 0)
+        doc_add_ind(d, ST_DIM, 2, "명령 연결 파이프: 읽기 fd %d / 쓰기 fd %d",
+                    r->fd_link[0], r->fd_link[1]);
 }
 
-static void add_tui_theory(Doc *d, const Analysis *a)
+static void add_tui_execution_steps(Doc *d, const Analysis *a)
 {
-    int two = (a && a->can_run && a->nsegs == 2);
-    static const int FN_COLS[] = { 10 };
-    doc_add(d, ST_THEORY, "[일반 원리] 명령을 연결하고 실행할 때 쓰는 핵심 함수");
-    const char *rows[][2] = {
-        { "pipe",    "두 명령이 데이터를 주고받을 통로(읽기 끝, 쓰기 끝)를 만듭니다." },
-        { "open",    "<, >, >> 사용 시 입력, 출력 파일을 열어 통로 번호(fd)를 받습니다." },
-        { "fork",    "현재 프로세스를 복제해 명령을 실행할 자식 프로세스를 만듭니다." },
-        { "dup2",    "표준 입력(0번)이나 표준 출력(1번)을 파이프나 파일에 연결합니다." },
-        { "close",   "연결을 마친 뒤 더 이상 쓰지 않는 통로(fd)를 닫습니다." },
-        { "exec",    "자식 프로세스를 실제 명령 프로그램(cat, wc 등)으로 바꿉니다." },
-        { "waitpid", "자식 프로세스가 끝날 때까지 기다려 회수하고 종료 상태를 받습니다." },
-    };
-    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
-        const char *cells[2] = { rows[i][0], rows[i][1] };
-        doc_add_row(d, ST_NORMAL, 2, FN_COLS, cells, 2);
+    doc_blank(d);
+    doc_add(d, ST_THEORY, "[핵심 실행 순서] 이 명령의 연결 방법");
+    if (a->nsegs == 2) {
+        doc_add_ind(d, ST_NORMAL, 2, "1. 파이프를 만들고(pipe), %s와 %s를 맡을 자식을 하나씩 만들어요(fork 2회).",
+                    a->segs[0].name, a->segs[1].name);
+        doc_add_ind(d, ST_NORMAL, 2, "2. %s의 출력(1)을 쓰기 끝에, %s의 입력(0)을 읽기 끝에 연결해요(dup2).",
+                    a->segs[0].name, a->segs[1].name);
+    } else {
+        doc_add_ind(d, ST_NORMAL, 2, "1. %s를 맡을 자식 하나를 만들어요(fork).", a->segs[0].name);
+        doc_add_ind(d, ST_NORMAL, 2, "2. 자식의 표준 입출력을 명령에 맞게 연결해요(dup2).");
     }
-
-    doc_blank(d);
-    doc_add(d, ST_THEORY, "[핵심 실행 순서] 부모(ESR)와 자식 프로세스가 동작하는 4단계");
-    doc_add_ind(d, ST_NORMAL, 2, "1. pipe()     부모가 %s데이터를 전달할 파이프 통로를 만듭니다.",
-                two ? "명령 연결 파이프 등 " : "");
-    doc_add_ind(d, ST_NORMAL, 2, "2. fork()     부모가 명령마다 자식 프로세스를 복제해 만듭니다.");
-    doc_add_ind(d, ST_NORMAL, 2, "3. dup2/exec  자식이 표준 입출력(0, 1번)을 연결하고 쓰지 않는 fd를 close 한 뒤 execvp 합니다.");
-    doc_add_ind(d, ST_NORMAL, 2, "4. waitpid()  부모가 출력을 읽고 자식 프로세스의 종료를 기다려 회수합니다.");
-    doc_blank(d);
-    doc_add_ind(d, ST_DIM, 2, "참고: 위 설명은 일반적인 리눅스 프로세스 동작 원리이며, 자식 내부를 직접 추적한 값은 아닙니다.");
-    doc_add_ind(d, ST_DIM, 2, "표준 입력(0)과 표준 출력(1)만 이해하면 파이프(|)와 리다이렉션(<, >, >>)의 원리를 쉽게 파악할 수 있습니다.");
+    doc_add_ind(d, ST_NORMAL, 2, "3. 자식은 쓰지 않는 fd를 닫고 실제 명령을 실행해요(execvp).");
+    doc_add_ind(d, ST_NORMAL, 2, "4. EasySeqRun이 명령별 종료 상태를 받아요(waitpid).");
 }
 
 void view_tui_flow_detail(Doc *d, const Analysis *a, const RunResult *r)
@@ -1189,12 +1228,11 @@ void view_tui_flow_detail(Doc *d, const Analysis *a, const RunResult *r)
         doc_add(d, ST_NORMAL, "[3 구성/실행] 화면에서 명령을 입력하고 확인하면,");
         doc_add(d, ST_NORMAL, "표준 입출력(0, 1번) 연결 그림과 핵심 원리를 보여 줍니다.");
         doc_add(d, ST_DIM, "예: cat input.txt | wc -l");
-        doc_blank(d);
-        add_tui_theory(d, a);
         return;
     }
 
     doc_add(d, ST_TITLE, "연결 원리   명령: %s", a->input);
+    const char *file = tui_line_count_file(a);
     int only_pipes = 1;
     for (int s = 0; s < a->nsegs; s++)
         if (a->segs[s].op_after != TK_NONE && a->segs[s].op_after != TK_PIPE)
@@ -1210,11 +1248,13 @@ void view_tui_flow_detail(Doc *d, const Analysis *a, const RunResult *r)
         doc_blank(d);
         if (a->has_in_redir)
             doc_add_ind(d, ST_CODE, 4, "[ 파일 %s ]  (< : 첫 명령의 0번 입력으로 연결)", a->in_target);
+        else if (file)
+            doc_add_ind(d, ST_CODE, 4, "[ 파일 %s ]", file);
         else
             doc_add_ind(d, ST_CODE, 4, "/dev/null (빈 입력)");
         for (int s = 0; s < a->nsegs; s++) {
             const Segment *S = &a->segs[s];
-            arrow(d, "표준 입력(0)");
+            arrow(d, s == 0 && file ? "cat이 파일을 읽음" : "표준 입력(0)");
             char label[MAX_INPUT_BYTES + 32];
             snprintf(label, sizeof label, "자식 %d: %s", s + 1, S->nwords ? S->display : "(빈 명령)");
             draw_box(d, label, NULL);
@@ -1245,14 +1285,17 @@ void view_tui_flow_detail(Doc *d, const Analysis *a, const RunResult *r)
             doc_add_ind(d, ST_DIM, 2, "0번은 표준 입력, 1번은 표준 출력입니다.");
     }
 
-    if (r)
+    if (r) {
+        if (file)
+            add_tui_line_count(d, r);
         add_tui_runtime_record(d, a, r);
-    else if (a->can_run)
-        doc_add(d, ST_DIM, "[실행 기록] 아직 이 명령을 실행하지 않았습니다. [3] 화면에서 실행하면 PID와 종료 상태가 나옵니다.");
+    } else if (a->can_run)
+        doc_add(d, ST_DIM, "[실행 기록] 아직 이 명령을 실행하지 않았습니다. [3] 화면에서 실행하면 명령별 종료 상태가 나옵니다.");
     else
         doc_add(d, ST_DIM, "[실행 기록] 실행할 수 없는 명령이라 실행 기록이 없습니다.");
 
-    add_tui_theory(d, a);
+    if (a->can_run)
+        add_tui_execution_steps(d, a);
 }
 
 void view_tui_help(Doc *d, const CommandDB *db)
