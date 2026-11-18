@@ -11,7 +11,7 @@ def paste(t,w):
  t.send('\x1b');t.click('3 구성/실행');t.click('명령>');t.send('\x15\x1b[200~touch bracketed.txt\n\ny\n\x1b[201~');assert not (w/'bracketed.txt').exists()
  t.send('\x15\x1b[200~pwd');t.drain();t.send('\x1b[201~');assert '[실행 결과]' not in t.text();t.send('\r');t.click('[ 실행하기 ]');t.expect('실행을 마쳤습니다')
 def modal_paste_quit(t,w):
- analyze(t,'echo hi > quit.txt');t.click('[ 실행하기 ]');t.expect('실행할까요?');t.send('\x1b[200~');t.send('\x03');t.wait_exit();assert not (w/'quit.txt').exists()
+ analyze(t,'echo hi > quit.txt');t.click('[ 실행하기 ]');t.expect('실행할까요?');t.send('\x1b[200~');t.send('\x03');t.confirm_exit();assert not (w/'quit.txt').exists()
 def race(t,w):
  (w/'out.txt').write_text('old');analyze(t,'cat < input.txt > out.txt');t.click('[ 실행하기 ]');t.expect('실행할까요?');(w/'out.txt').unlink();os.link(w/'input.txt',w/'out.txt');t.send('y');assert (w/'input.txt').read_text()=='apple\nbanana\n'
 def reopen(t,w):

@@ -34,3 +34,5 @@
 - [검색 후보와 결과 복원](2026-11-18-search-return/README.md)
 
 - [복사 명령 설명](../screenshots/2026-11-18-disclosure/detail.jpg) · [pwd 실제 출력](../screenshots/2026-11-18-disclosure/result.jpg) · Chrome과 Ubuntu ttyd로 촬영.
+
+- [실행 후 다시 찾기](../screenshots/2026-11-19-restart/result.jpg) · [종료 확인](../screenshots/2026-11-19-restart/quit.jpg) · Ubuntu ttyd와 Chrome에서 촬영.

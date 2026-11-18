@@ -137,7 +137,7 @@ void view_command(Doc *d, const CommandDB *db, int cmd_index, const AllowList *a
 {
     doc_clear(d);
     const CommandInfo *c = &db->cmds[cmd_index];
-    doc_add(d, ST_TITLE, "명령어 %s  (%d/%d)", c->name, cmd_index + 1, db->ncmds);
+    doc_add(d, ST_TITLE, "명령어 %s", c->name);
     kv(d, ST_NORMAL, 2, "기능", c->summary);
     kv(d, ST_CODE, 2, "사용법", c->usage);
     for (int i = 0; i < c->ndetails; i++)

@@ -27,7 +27,7 @@ def run():
                     t.resize(60, 15)
                     t.expect('터미널이 작습니다')
                     t.send(key)
-                    t.wait_exit()
+                    t.confirm_exit()
                     assert not pathlib.Path(work, 'copy.txt').exists()
                     print('PASS small window exit', state, repr(key), 'and terminal restored')
                 finally: t.close()
@@ -37,13 +37,17 @@ def run():
         try:
             prepare(t, 'confirm')
             t.resize(60, 15)
+            t.send('q'); t.expect('프로그램을 종료할까요?')
+            t.resize(30, 6); t.expect('y: 종료')
+            t.send('\x1b[200~y\x1b[201~'); t.expect('y: 종료')
+            t.send('\r'); t.expect('터미널이 작습니다')
             t.send('yY\r')
             assert not pathlib.Path(work, 'copy.txt').exists(), 'Invisible confirmation executed'
             t.resize(100, 30)
             t.expect('실행할까요?')
             t.click('[ 취소 ]')
             t.click('[ 종료 ]')
-            t.wait_exit()
+            t.confirm_exit()
             print('PASS invisible confirmation ignores execute keys and survives resize')
         finally: t.close()
 

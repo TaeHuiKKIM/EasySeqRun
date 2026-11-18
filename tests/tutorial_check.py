@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix='esr-tutorial-') as work:
         t.click('[ 실행하기 ]'); t.expect('실행을 마쳤습니다');assert '4/4' not in t.text()
         t.expect('실행을 마쳤습니다')
         t.snapshot('tutorial-complete-100x30')
-        t.click('[ 종료 ]'); t.wait_exit()
+        t.send('\x03'); t.confirm_exit()
         print('PASS real search/select/load/run advances tutorial without auto-execution')
     finally: t.close()
     t = Terminal(work)
@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(prefix='esr-tutorial-') as work:
         t.click('[ 사용 안내 ]'); t.expect('1/4')
         t.click('건너뛰기')
         assert '1/4' not in t.text()
-        t.click('[ 종료 ]'); t.wait_exit()
+        t.send('\x03'); t.confirm_exit()
         print('PASS completion persists and hidden replay/skip remain available')
     finally: t.close()
 
@@ -46,6 +46,6 @@ with tempfile.TemporaryDirectory(prefix='esr-tutorial-error-') as work:
         assert '완료 |' not in t.text(), 'Failed command completed the lesson'
         assert not pathlib.Path(work, '.config/easyseqrun/tutorial-done').exists()
         t.click('건너뛰기')
-        t.click('[ 종료 ]'); t.wait_exit()
+        t.send('\x03'); t.confirm_exit()
         print('PASS failed command does not complete tutorial')
     finally: t.close()

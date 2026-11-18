@@ -156,6 +156,8 @@ keys "?"
 check "T15 도움말" "도움말"
 keys Escape; sleep 0.3
 keys q
+check "T16a 종료 확인" "프로그램을 종료할까요?"
+keys y
 for _ in $(seq 1 25); do [ -e "$WORK/normal_exit" ] && break; sleep 0.2; done
 if [ -e "$WORK/normal_exit" ]; then
     [ "$(cat "$WORK/normal_exit")" == "0" ] && pass "T16 q로 정상 종료 (종료 코드 0)" || fail "T16" "종료 코드 $(cat "$WORK/normal_exit")"

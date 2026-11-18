@@ -25,7 +25,7 @@ def tool_edges():
             t.mouse(right - 25, 0)
             t.expect('4 연결 원리')
             t.mouse(right, 2)
-            t.wait_exit()
+            t.confirm_exit()
             print('PASS header and tutorial button boundaries at 80x24')
         finally: t.close()
 
@@ -69,6 +69,18 @@ def example_sections():
             print('PASS cp example separates input and expected output with blank lines')
         finally: t.close()
 
+def reopen_pinned_command():
+    with tempfile.TemporaryDirectory(prefix='esr-reopen-pinned-') as work:
+        config = pathlib.Path(work, '.config', 'easyseqrun')
+        config.mkdir(parents=True)
+        (config / 'pinned-commands').write_text('wc\n')
+        t = Terminal(work, 80, 24)
+        try:
+            t.expect('고정한 작업'); t.send('\r'); t.expect('명령어 wc')
+            t.click('설명 펼치기'); t.expect('설명 접기')
+            assert '(3/16)' not in t.text()
+        finally: t.close()
+
 def result_keys():
     with tempfile.TemporaryDirectory(prefix='esr-result-keys-') as work:
         t = Terminal(work, 80, 24)
@@ -92,8 +104,13 @@ def journey(cols, rows):
             if cols >= 120: t.expect('선택한 명령')
             t.click('[ 설명 읽기 ]')
             assert t.locate('설명 펼치기')[1] == t.locate('옵션 선택')[1]
-            t.click('설명 펼치기'); t.expect('설명 접기')
-            t.click('설명 접기'); t.click('[ 옵션 선택 ]')
+            x, y = t.locate('설명 펼치기')
+            frame = t.text().splitlines()[y - 1]
+            t.mouse(x, y); t.expect('설명 접기')
+            assert t.text().splitlines()[y - 1] == frame, 'Detail toolbar moved after expanding'
+            assert '/' not in t.text().splitlines()[y].split('│')[0]
+            t.mouse(x, y); t.expect('설명 펼치기')
+            t.click('[ 옵션 선택 ]')
             t.click('값:'); t.send('\x152\r')
             t.click('파일/인자>'); t.send('\x15input.txt\r')
             t.click('[ 명령 확인 ]'); t.expect('명령> head -n 2 input.txt')
@@ -106,12 +123,18 @@ def journey(cols, rows):
             t.click('실행 기록 펼치기'); t.expect('종료 코드 0 (성공)')
             t.resize(60, 15); t.expect('터미널이 작습니다')
             t.resize(cols, rows); t.expect('종료 코드 0 (성공)')
-            t.click('[ 종료 ]'); t.wait_exit()
+            t.send('\x03'); t.expect('프로그램을 종료할까요?')
+            t.send('\r'); t.expect('종료 코드 0 (성공)')
+            t.click('다시 찾기'); t.expect('검색어>')
+            t.send('복'); t.expect('복사')
+            t.click('[ 종료 ]'); t.expect('프로그램을 종료할까요?')
+            t.click('계속 사용'); t.expect('복사')
+            t.click('[ 종료 ]'); t.click('종료 (y)'); t.wait_exit()
             print(f'PASS design journey {cols}x{rows}: header, search, fields, output, details, resize')
         finally: t.close()
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['focus']: focus()
     else:
-        tool_edges(); resize_and_focus(); focus(); example_sections(); result_keys()
+        tool_edges(); resize_and_focus(); focus(); example_sections(); reopen_pinned_command(); result_keys()
         for size in [(80,24), (100,30), (140,40)]: journey(*size)
