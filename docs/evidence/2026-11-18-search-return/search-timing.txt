@@ -1,0 +1,2 @@
+복 first=복사 10000 calls mean 1.97 us
+ㅂ first=복사 10000 calls mean 7.44 us

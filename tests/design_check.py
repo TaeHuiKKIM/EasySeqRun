@@ -1,6 +1,33 @@
 """Actual terminal design journeys; no user files or network."""
 import pathlib, tempfile, shutil, sys
-from mouse_check import Terminal, ROOT
+from mouse_check import Terminal, ROOT, width
+
+def tool_edges():
+    with tempfile.TemporaryDirectory(prefix='esr-layout-') as work:
+        t = Terminal(work, 80, 24)
+        try:
+            rows = t.text().splitlines()
+            edge = t.locate('EasySeqRun')[0]
+            assert t.locate('EasySeqRun')[1] == t.locate('명령 찾기')[1] == 1
+            assert t.locate('예시 작업')[0] == t.locate('줄 수 세기')[0]
+            assert t.locate('줄 수 세기')[1] == t.locate('예시 작업')[1] + 2
+            right = 79 - edge
+            for label, left, end, row in [('종료', right - 9, right, 1),
+                                          ('화면 이동', right - 25, right - 11, 1),
+                                          ('건너뛰기', right - 14, right, 18)]:
+                x, y = t.locate(label)
+                assert y == row and x == left + (end - left + 1 - width(label)) // 2
+                if label != '건너뛰기': assert '┌' in rows[y-1] and '┘' in rows[y+1]
+            t.mouse(right + 1, 17)
+            t.expect('건너뛰기')
+            t.mouse(right, 18)
+            assert '건너뛰기' not in t.text()
+            t.mouse(right - 25, 0)
+            t.expect('4 연결 원리')
+            t.mouse(right, 2)
+            t.wait_exit()
+            print('PASS header and tutorial button boundaries at 80x24')
+        finally: t.close()
 
 def resize_and_focus():
     with tempfile.TemporaryDirectory(prefix='esr-design-focus-') as work:
@@ -35,7 +62,7 @@ def journey(cols, rows):
         pathlib.Path(work, 'input.txt').write_text('FIRST\nSECOND\nTHIRD\n')
         t = Terminal(work, cols, rows)
         try:
-            assert t.locate('종료')[1] == 0, 'Exit must stay in header'
+            assert t.locate('종료')[1] == 1, 'Exit must stay in header'
             t.send('head\r')
             if cols >= 120: t.expect('선택한 명령')
             t.click('[ 설명 읽기 ]'); t.click('[ 옵션 선택 ]')
@@ -55,5 +82,5 @@ def journey(cols, rows):
 if __name__ == '__main__':
     if sys.argv[1:] == ['focus']: focus()
     else:
-        resize_and_focus(); focus()
+        tool_edges(); resize_and_focus(); focus()
         for size in [(80,24), (100,30), (140,40)]: journey(*size)

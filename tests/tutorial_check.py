@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory(prefix='esr-tutorial-') as work:
         t.click('4 연결 원리'); t.expect('검색에서 명령')
         t.click('1 찾기')
         t.click('[ 설명 읽기 ]'); t.expect('3/4')
-        t.click('[ 이 명령 사용 ]'); t.expect('4/4')
+        t.click('[ 실행 준비 ]'); t.expect('4/4')
         t.expect('명령> wc -l input.txt')
         assert '[실행 결과]' not in t.text(), 'Tutorial executed automatically'
         t.click('[ 실행하기 ]'); t.expect('실행을 마쳤습니다');assert '4/4' not in t.text()
@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix='esr-tutorial-error-') as work:
     try:
         t.click('3 구성/실행'); t.send('cat missing.txt\r')
         t.expect('4/4'); t.click('[ 실행하기 ]')
-        t.expect('오류를 보고 [수정]')
+        t.expect('오류를 보고 명령을 고쳐')
         assert '완료 |' not in t.text(), 'Failed command completed the lesson'
         assert not pathlib.Path(work, '.config/easyseqrun/tutorial-done').exists()
         t.click('건너뛰기')

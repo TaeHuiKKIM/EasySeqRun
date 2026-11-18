@@ -19,7 +19,10 @@ def pages(t):
 def f03(t,w):
  (w/'long.txt').write_text('A'*3000+'END_SENTINEL\n')
  analyze(t,'cat long.txt');t.click('[ 실행하기 ]');t.expect('[실행 결과]')
- text=pages(t);assert 'END_SENTINEL' in text,'F03 long stdout was silently truncated'
+ text=pages(t)
+ # The sentinel can span two terminal rows. Remove only the screen's edge and padding.
+ visible=''.join(row.rstrip().removesuffix('│').strip() for row in text.splitlines())
+ assert 'END_SENTINEL' in visible,'F03 long stdout was silently truncated'
 def f04(t,w):
  analyze(t,'head -12 input.txt');detail(t,'head');t.click('[ 옵션 선택 ]');t.click('[ 명령 확인 ]')
  t.expect('명령> head -n 12 input.txt');assert '[실행 결과]' not in t.text()
@@ -33,11 +36,11 @@ def f05(t,w):
  detail(t,'이어 쓰기');t.click('[ 옵션 선택 ]')
  assert '옵션 선택 ─' not in t.text(),'F05 selected search was replaced by a previous same-name command'
  assert '가져올 수 없습니다' in t.text()
- t.click('[ 이 명령 사용 ]');t.expect('명령> echo 추가한줄 >> memo.txt')
+ t.click('[ 실행 준비 ]');t.expect('명령> echo 추가한줄 >> memo.txt')
  assert not (w/'memo.txt').exists()
  t.click('[ 실행하기 ]');t.expect('실행할까요?');t.click('[ 취소 ]');assert not (w/'memo.txt').exists()
  # Catalog navigation resets the search-specific command, preserving normal examples.
- key(t,'F2');t.send('\x1bOH');t.send('\r');t.expect('명령어 ls');t.click('[ 이 명령 사용 ]');t.expect('명령> ls -a')
+ key(t,'F2');t.send('\x1bOH');t.send('\r');t.expect('명령어 ls');t.click('[ 실행 준비 ]');t.expect('명령> ls -a')
  analyze(t,'wc -l old.txt');detail(t,'단어 수');t.click('[ 옵션 선택 ]');t.click('[ 명령 확인 ]')
  t.expect('명령> wc -w input.txt')
 def f06(t,w):
@@ -55,16 +58,16 @@ def f07(t,w):
  text=t.text();assert 'cat input.txt | wc -l' not in text,'F07 old pipeline still shown beside new input'
  assert '입력이 바뀌었습니다' in text,'F07 missing stale-analysis notice'
  t.send('o');assert 'cat input.txt | wc -l' not in t.text()
- t.click('[ 실행 화면 ]');t.send('\r');t.click('4 연결 원리');t.expect('│ pwd │')
+ t.click('결과로');t.send('\r');t.click('4 연결 원리');t.expect('│ pwd │')
 def f11(t,w):
- t.send('복사\r');t.click('[ 다시 입력 ]');t.send('\x15')
+ t.send('복사\r');t.click('검색어>');t.send('\x15')
  t.expect('예: 줄 수')
  assert '검색 결과: 복사' not in t.text(),'F11 empty search kept old results'
  assert 'cp -v' not in t.text()
  t.send('ls\r');t.click('[ 설명 읽기 ]');t.expect('명령어 ls')
 def f12(t,w):
  detail(t,'pwd');key(t,'F3');assert '옵션 선택 ─' not in t.text(),'F12 pwd opened empty options'
- t.click('[ 이 명령 사용 ]');t.expect('명령> pwd')
+ t.click('[ 실행 준비 ]');t.expect('명령> pwd')
 def f13(t,w):
  t.click('3 구성/실행');t.send('a'*257);t.expect('최대 256바이트')
  t.send('\x15'+'가'*86);t.expect('최대 256바이트')

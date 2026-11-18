@@ -49,7 +49,7 @@ check() {   # 이름, 문구...
     done
     pass "$name"
 }
-esr_pid()  { pgrep -f "^$ROOT/esr( |\$)" | head -1; }
+esr_pid()  { pgrep -P "$(tmux display-message -p -t "$S" "#{pane_pid}")" -x esr | head -1; }
 fd_count() { ls "/proc/$1/fd" | wc -l; }
 
 start_session() {   # $1 = 끝난 뒤 남길 파일 접두사
@@ -59,7 +59,7 @@ start_session() {   # $1 = 끝난 뒤 남길 파일 접두사
 
 echo "== 화면 모드 (tmux 100x30) =="
 start_session normal
-check "T1 시작 화면" "검색어>" "무엇을 하고 싶어요?" "예: 줄 수"
+check "T1 시작 화면" "검색어>" "명령 찾기" "예: 줄 수"
 
 text "복사"; keys Enter
 check "T2 한글 검색어 입력과 결과" "cp -v fruits.txt backup.txt" "함께 알아볼 명령" "원본은 그대로 남음"
@@ -96,6 +96,7 @@ CH=$(ps -o pid= --ppid "$PID" | wc -l)
 keys 4; keys Home
 check "T10 간단 흐름: 한 줄에 파일, 두 명령, 실제 출력" "input.txt" "cat" "파이프" "wc -l" "6줄"
 screen_text | grep -qE 'input[.]txt.*cat.*wc -l.*6줄' && pass "T10s 파일에서 결과까지 가로로 배치" || fail "T10s 가로 그림"
+screen_text | grep -qF '│ ───▶ │' && pass "T10u 상자와 화살표 양쪽 여백" || fail "T10u 연결 그림 간격"
 cp "$WORK/input.txt" "$WORK/input.before"
 printf 'CHANGED_AFTER_RUN\n' > "$WORK/input.txt"
 keys Home

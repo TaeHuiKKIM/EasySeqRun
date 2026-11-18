@@ -1,0 +1,141 @@
+python3 tests/mouse_check.py
+PASS minimal search input
+PASS mouse tab navigation while editing
+PASS mouse analyze, execute, and simplified flow detail
+PASS literal command output is never treated as UI headings
+PASS wrapped search selection and double click
+PASS modal blocks background; cancel and confirm preserve files
+PASS detail and help wheel scrolling
+PASS 80x24 resize and search wheel action
+PASS small terminal recovery and mouse quit
+python3 tests/gui_check.py
+PASS home contains only search prompt and essential actions
+PASS primary color confined to button interior
+PASS usage guidance is inside expanded command explanation
+PASS scrolling preserves fixed chrome
+PASS fixed action positions and modal background blocking
+PASS popup paging in tall terminal and 80x24 close
+python3 tests/small_window_check.py
+PASS small window exit confirm 'q' and terminal restored
+PASS small window exit confirm 'Q' and terminal restored
+PASS small window exit confirm '\x03' and terminal restored
+PASS small window exit search 'q' and terminal restored
+PASS small window exit search 'Q' and terminal restored
+PASS small window exit search '\x03' and terminal restored
+PASS small window exit help 'q' and terminal restored
+PASS small window exit help 'Q' and terminal restored
+PASS small window exit help '\x03' and terminal restored
+PASS small window exit catalog 'q' and terminal restored
+PASS small window exit catalog 'Q' and terminal restored
+PASS small window exit catalog '\x03' and terminal restored
+PASS small window exit options 'q' and terminal restored
+PASS small window exit options 'Q' and terminal restored
+PASS small window exit options '\x03' and terminal restored
+PASS invisible confirmation ignores execute keys and survives resize
+python3 tests/tutorial_check.py
+PASS real search/select/load/run advances tutorial without auto-execution
+PASS completion persists and hidden replay/skip remain available
+PASS failed command does not complete tutorial
+python3 tests/design_check.py
+PASS header and tutorial button boundaries at 80x24
+PASS resize preserves selected example without duplication
+PASS typed/pasted option value returns into view after scrolling
+PASS design journey 80x24: header, search, fields, output, details, resize
+PASS design journey 100x30: header, search, fields, output, details, resize
+PASS design journey 140x40: header, search, fields, output, details, resize
+python3 tests/live_search_check.py
+PASS live Hangul, clear, blank Enter and confirmed search
+PASS live output, mouse stop, trace and immediate re-run
+tests/tui_check.sh
+== 화면 모드 (tmux 100x30) ==
+PASS  T1 시작 화면
+PASS  T2 한글 검색어 입력과 결과
+PASS  T3 아래 키로 선택 이동 -> 미리 보기 mv
+PASS  T4 Enter -> 설명 화면
+PASS  T5 r -> 예시 명령을 구성/실행 입력창으로
+PASS  T6 파일을 바꾸는 명령은 확인 창
+PASS  T6b n -> 취소
+PASS  T6c 취소 후 backup.txt 가 생기지 않음
+PASS  T7 분석: 실행 가능
+PASS  T8 실행: 결과와 종료 상태
+PASS  T8b 위로 스크롤하면 구성 설명
+PASS  T8c 출력 6
+PASS  T9 5번 더 실행 후 ESR의 fd(3->3), 남은 자식 0개
+PASS  T10 간단 흐름: 한 줄에 파일, 두 명령, 실제 출력
+PASS  T10s 파일에서 결과까지 가로로 배치
+PASS  T10u 상자와 화살표 양쪽 여백
+PASS  T10t 원본 변경과 무관한 실행 기록
+PASS  T10a 상세 흐름: fork, execvp, dup2, 종료 상태
+PASS  T10b 상세 흐름: 보조 정보 PID, fd
+PASS  T10c 중복 원리 표 제거
+PASS  T10d 80x24 상세: 가로 그림 유지
+PASS  T10e 80x24 간단 보기로 전환
+PASS  T10f 넓은 창: 실제 결과 유지
+PASS  T11 한글 인자 실행과 한글 출력
+PASS  T12 지원하지 않는 구문은 실행 판정 불가
+PASS  T13 긴 출력: 스크롤 안내
+PASS  T13b 긴 출력: 잘림 안내
+PASS  T20 > 분석: 실행 가능, 확인 필요
+PASS  T20b 기존 파일이 있으면 확인 창에 현재 상태와 덮어쓰기 경고
+PASS  T20c n 으로 취소
+PASS  T20d 취소 후 memo.txt 내용 그대로
+PASS  T20e y 로 실행: 출력은 파일로
+PASS  T20f memo.txt 가 sort 결과로 바뀜
+PASS  T20g 연결 원리: 마지막에 파일
+PASS  T21 < 실행 (확인 창 없이)
+PASS  T14 작은 터미널: 최소 크기 안내 (충돌 없음)
+PASS  T14b 다시 키우면 기존 실행 화면 유지
+PASS  T15 도움말
+PASS  T16 q로 정상 종료 (종료 코드 0)
+PASS  T17 종료 후 터미널 설정 복원 (stty -g 같음)
+== SIGTERM으로 끝낼 때 ==
+PASS  T18 SIGTERM 후 터미널 설정 복원
+== 실행 중에 SIGTERM을 받을 때 ==
+PASS  T19 실행 중(자식 2개) SIGTERM -> 실행 중지 후 종료(1초 뒤), 터미널 복원, 남은 seq 없음
+
+화면 테스트: PASS 42, FAIL 0
+tests/bin/esr_feature_check data/commands.txt
+PASS partial Korean search and exact-match ordering
+PASS aliases, duplicate suppression, empty and unknown queries
+PASS live suggestions: three results, source examples, jamo and aliases
+PASS pins survive restart, save only names and preserve concurrent updates
+PASS short clusters, UTF-8 operands, unknown option rejection
+PASS attached values and missing/multiword value rejection
+PASS builder cannot introduce pipes/redirections/control characters
+PASS byte and word count limits without truncating commands
+PASS multiple value options preserve argument order
+PASS option ordering and echo suffix operands retain their meaning
+python3 tests/discovery_check.py
+PASS partial Korean keyword search
+PASS catalog selects command without execution
+PASS options flags/values/operands and existing file confirmation
+PASS 80x24 keyboard, scrolling, validation, cancel and no auto-execution
+python3 tests/user_safety_check.py
+PASS paste
+PASS modal_paste_quit
+PASS race
+PASS reopen
+PASS duplicate
+PASS tutorial
+PASS stale
+PASS failure
+PASS value
+PASS preview
+PASS explain cut -d, -f1 input.txt
+PASS explain tail -n+2 input.txt
+PASS explain head -n-1 input.txt
+PASS explain echo input.txt > input.txt
+PASS strict
+PASS devnull
+Failures: 0
+python3 tests/output_guard_check.py
+CHECK mode 0
+PASS output replacement mode 0
+CHECK mode 1
+PASS output replacement mode 1
+CHECK mode 2
+PASS output replacement mode 2
+CHECK mode 3
+PASS output replacement mode 3
+CHECK mode 4
+PASS output replacement mode 4

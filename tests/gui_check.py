@@ -35,10 +35,12 @@ def check_highlight(t):
                     for n in range(w): cells[x+n, y] = (fg, bg)
                     if bg == 209: warm.extend((x + n, y) for n in range(w))
                     x += w
-    label_x, label_y = t.locate('> 설명 읽기')
-    left = label_x - (20 - width('> 설명 읽기')) // 2
+    label_y = len(raw) - 4
+    row = t.text().splitlines()[label_y]
+    label_x = width(row[:row.rindex('설명 읽기')])
+    left = label_x - (20 - width('설명 읽기')) // 2
     assert cells[left, label_y-1][1] == 209, 'Primary border and surface must be continuous'
-    assert cells[3, len(raw)-4][1] == 235, 'Secondary action needs a bounded neutral surface'
+    assert cells[t.locate('EasySeqRun')[0] + 1, len(raw)-4][1] == 235, 'Secondary action needs a bounded neutral surface'
     assert warm, 'Primary action has no highlight'
     assert all(left <= x < left + 20 and label_y-1 <= y <= label_y+1 for x,y in warm), warm
 
@@ -47,7 +49,7 @@ def run():
         t = Terminal(work)
         try:
             home = t.text()
-            assert '무엇을 하고 싶어요?' in home and '예: 줄 수' in home
+            assert '명령 찾기' in home and '예: 줄 수' in home
             assert '3 구성/실행' not in home
             assert not any(word in home for word in ['어떤 작업', '바로 시작하기', '사용 순서', '도움말'])
             print('PASS home contains only search prompt and essential actions')
@@ -60,9 +62,9 @@ def run():
             assert t.locate('종료') == quit_pos, 'Quit button moved between pages'
             t.open_help()
             t.expect('도움말')
-            assert '[x]' in t.text(), 'Help is not a closeable popup'
+            assert ' 도움말 ─' in t.text(), 'Help is not a closeable popup'
             t.click('1 찾기')
-            assert '[x]' in t.text(), 'Background navigation dismissed popup'
+            assert ' 도움말 ─' in t.text(), 'Background navigation dismissed popup'
             t.snapshot('gui-help-100x30')
             t.click('[ 닫기 ]')
             t.click('1 찾기')
@@ -95,7 +97,7 @@ def run():
             t.click('[ 닫기 ]')
             t.resize(80, 24)
             t.open_help()
-            t.expect('[x]')
+            t.expect(' 도움말 ─')
             t.snapshot('gui-help-80x24')
             t.click('[ 닫기 ]')
             print('PASS popup paging in tall terminal and 80x24 close')
