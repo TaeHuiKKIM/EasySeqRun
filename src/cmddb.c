@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 
 typedef enum { BLOCK_NONE, BLOCK_COMMAND, BLOCK_KEYWORD } BlockType;
 
@@ -439,4 +440,141 @@ int cmddb_search(const CommandDB *db, const char *query, SearchOutput *out)
         }
     }
     return out->nmatch > 0;
+}
+
+
+/* Both compatibility consonants (e.g. U+3142) and leading jamo (U+1107)
+ * map to the same 19 positions used by precomposed Hangul syllables. */
+static int leading_index(wchar_t ch)
+{
+    static const wchar_t compatibility[] = {
+        0x3131, 0x3132, 0x3134, 0x3137, 0x3138, 0x3139, 0x3141,
+        0x3142, 0x3143, 0x3145, 0x3146, 0x3147, 0x3148, 0x3149,
+        0x314a, 0x314b, 0x314c, 0x314d, 0x314e
+    };
+    if (ch >= 0x1100 && ch <= 0x1112)
+        return (int)(ch - 0x1100);
+    for (int i = 0; i < 19; i++)
+        if (ch == compatibility[i]) return i;
+    return -1;
+}
+
+/* Write one ASCII byte per input character so prefix and substring matches
+ * can be checked without breaking UTF-8 characters at byte boundaries. */
+static int initials_key(const char *input, char out[MAX_INPUT_BYTES + 1],
+                        int only_initials)
+{
+    mbstate_t state = {0};
+    size_t left = strlen(input);
+    size_t len = 0;
+    while (left > 0) {
+        wchar_t ch;
+        size_t bytes = mbrtowc(&ch, input, left, &state);
+        if (bytes == (size_t)-1 || bytes == (size_t)-2 || len == MAX_INPUT_BYTES)
+            return 0;
+        int initial = leading_index(ch);
+        if (!only_initials && ch >= 0xac00 && ch <= 0xd7a3)
+            initial = (int)(ch - 0xac00) / (21 * 28);
+        if (initial < 0 && only_initials)
+            return 0;
+        out[len++] = initial < 0 ? '.' : (char)('a' + initial);
+        input += bytes;
+        left -= bytes;
+    }
+    out[len] = '\0';
+    return len > 0;
+}
+
+enum { SUGGEST_NO_MATCH = 10 };
+
+static int suggestion_rank(const char *text, const char *query,
+                           const char *initials)
+{
+    char norm[MAX_INPUT_BYTES + 1], key[MAX_INPUT_BYTES + 1];
+    normalize(text, norm, sizeof norm);
+    if (!strcmp(norm, query)) return 0;
+    if (!strncmp(norm, query, strlen(query))) return 1;
+    if (strstr(norm, query)) return 2;
+    if (*initials && initials_key(norm, key, 0)) {
+        if (!strncmp(key, initials, strlen(initials))) return 3;
+        if (strstr(key, initials)) return 4;
+    }
+    return SUGGEST_NO_MATCH;
+}
+
+static void suggestion_add(SearchSuggestion out[MAX_SEARCH_SUGGESTIONS],
+                           int ranks[MAX_SEARCH_SUGGESTIONS], int *count,
+                           const char *query, int cmd_index, int rank)
+{
+    char norm[MAX_INPUT_BYTES + 1];
+    normalize(query, norm, sizeof norm);
+    for (int i = 0; i < *count; i++) {
+        char existing[MAX_INPUT_BYTES + 1];
+        normalize(out[i].query, existing, sizeof existing);
+        if (strcmp(norm, existing) != 0)
+            continue;
+        if (ranks[i] <= rank)
+            return;
+        /* Keep the better match only, then reinsert at its new rank. */
+        for (int j = i; j + 1 < *count; j++) {
+            out[j] = out[j + 1];
+            ranks[j] = ranks[j + 1];
+        }
+        (*count)--;
+        break;
+    }
+
+    int slot = 0;
+    while (slot < *count && ranks[slot] <= rank)
+        slot++;
+    if (slot == MAX_SEARCH_SUGGESTIONS)
+        return;
+    if (*count < MAX_SEARCH_SUGGESTIONS)
+        (*count)++;
+    for (int i = *count - 1; i > slot; i--) {
+        out[i] = out[i - 1];
+        ranks[i] = ranks[i - 1];
+    }
+    out[slot] = (SearchSuggestion){query, cmd_index};
+    ranks[slot] = rank;
+}
+
+int cmddb_suggest(const CommandDB *db, const char *query,
+                  SearchSuggestion out[MAX_SEARCH_SUGGESTIONS])
+{
+    if (strlen(query) > MAX_INPUT_BYTES || !utf8_is_valid(query, strlen(query)))
+        return 0;
+    char norm[MAX_INPUT_BYTES + 1], initials[MAX_INPUT_BYTES + 1];
+    normalize(query, norm, sizeof norm);
+    if (!norm[0]) return 0;
+    if (!initials_key(norm, initials, 1))
+        initials[0] = '\0';
+
+    int ranks[MAX_SEARCH_SUGGESTIONS];
+    int count = 0;
+    for (int i = 0; i < db->nkws; i++) {
+        const KeywordEntry *k = &db->kws[i];
+        int rank = 2 * suggestion_rank(k->word, norm, initials);
+        for (int a = 0; a < k->naliases; a++) {
+            int alias = 2 * suggestion_rank(k->aliases[a], norm, initials) + 1;
+            if (alias < rank) rank = alias;
+        }
+        if (rank >= 2 * SUGGEST_NO_MATCH || k->nresults == 0)
+            continue;
+        int cmd_index = k->results[0].cmd_index;
+        for (int r = 0; r < k->nresults; r++) {
+            if (k->results[r].rel == REL_DIRECT) {
+                cmd_index = k->results[r].cmd_index;
+                break;
+            }
+        }
+        suggestion_add(out, ranks, &count, k->word, cmd_index, rank);
+    }
+    for (int i = 0; i < db->ncmds; i++) {
+        const char *name = db->cmds[i].name;
+        int rank = suggestion_rank(name, norm, initials);
+        if (rank < SUGGEST_NO_MATCH)
+            suggestion_add(out, ranks, &count, name, i, 2 * rank);
+    }
+    return count;
 }

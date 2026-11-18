@@ -1,0 +1,7 @@
+python3 tests/live_search_check.py
+PASS live Hangul, clear, blank Enter and confirmed search
+PASS live output, mouse stop, trace and immediate re-run
+tests/bin/esr_runner_live
+PASS live stdout and stderr, group cancellation, escalation, fd and child cleanup
+PASS next pipeline runs normally after cancellation
+PASS live run rejects automatic SIGCHLD reaping before fork

@@ -54,7 +54,8 @@ typedef enum {
     STAGE_OPEN_INPUT,    /* < 입력 파일 열기 */
     STAGE_OPEN_OUTPUT,   /* > 또는 >> 출력 파일 열기 */
     STAGE_DUP2,          /* dup2 */
-    STAGE_EXEC           /* execvp */
+    STAGE_EXEC,          /* execvp */
+    STAGE_PROCESS_GROUP  /* setpgid */
 } FailStage;
 
 typedef struct {
@@ -67,7 +68,7 @@ typedef struct {
     int   exit_code;
     int   signaled;       /* 시그널로 종료 */
     int   signo;
-    int   killed_by_esr;  /* ESR이 시간 초과나 정리를 위해 SIGKILL을 보냈는가 */
+    int   killed_by_esr;  /* ESR이 중지, 시간 초과, 정리를 위해 종료 신호를 보냈는가 */
     Capture err;          /* 이 명령의 표준 오류 */
     int   fd_err[2];      /* 기록용: 부모가 pipe() 직후 받은 오류 통로 fd 번호 */
     int   fd_report[2];   /* 기록용: exec 보고 통로 fd 번호 */
@@ -80,6 +81,7 @@ typedef struct {
     int fd_out[2];        /* 기록용: 결과 수집 통로 fd 번호 */
     int fd_link[2];       /* 기록용: 명령 연결 파이프 fd 번호 (파이프가 없으면 -1) */
     int timed_out;
+    int cancelled;        /* 사용자가 실행을 중지했는가 */
     int timeout_sec;
     int setup_failed;     /* pipe/fork 등 부모 쪽 준비 과정 실패 */
     char setup_error[256];
@@ -90,6 +92,14 @@ typedef struct {
  *                   -1 = 준비 과정 실패 (res->setup_error 참고)
  * 어느 경우든 만든 자식은 모두 회수하고, 연 fd는 모두 닫은 뒤 돌아온다. */
 int  runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res);
+/* 콜백은 실행 중 수집한 출력에 접근할 수 있다. 0이면 계속, 다른 값이면 중지한다.
+ * 캡처 버퍼는 다음 콜백 전에 이동할 수 있으므로 포인터를 보관하지 않는다.
+ * 중지 요청 이후에도 정리 중 화면 갱신을 위해 콜백을 호출할 수 있다.
+ * 자식 자동 회수(SIG_IGN / SA_NOCLDWAIT)가 설정되면 준비 오류를 반환한다.
+ * 실행 중 콜백이나 다른 코드가 자식을 회수하거나 SIGCHLD 설정을 바꾸면 안 된다. */
+typedef int (*RunProgress)(const RunResult *res, void *context);
+int runner_run_live(const ExecPlan *plan, int timeout_sec, RunResult *res,
+                    RunProgress progress, void *context);
 void runner_free(RunResult *res);
 
 const char *fail_stage_name(FailStage st);

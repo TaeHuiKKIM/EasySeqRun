@@ -20,11 +20,11 @@ DATA_DIR := $(CURDIR)/data
 CPPFLAGS += $(NCURSES_CFLAGS) -DESR_DATA_DIR='"$(DATA_DIR)"'
 
 SRCS := src/main.c src/util.c src/doc.c src/cmddb.c src/policy.c \
-        src/builder.c src/parser.c src/runner.c src/view.c src/ui.c src/cli.c
+        src/builder.c src/parser.c src/runner.c src/view.c src/ui.c src/cli.c src/pins.c
 OBJS := $(SRCS:.c=.o)
 HDRS := $(wildcard src/*.h)
 
-HELPERS := tests/bin/esr_exit127 tests/bin/esr_bigboth tests/bin/esr_feature_check
+HELPERS := tests/bin/esr_exit127 tests/bin/esr_bigboth tests/bin/esr_feature_check tests/bin/esr_runner_live
 
 .PHONY: all clean lab run test tui-test mouse-test feature-test hardening-test user-safety-test helpers
 
@@ -61,9 +61,9 @@ test: esr helpers tests/bin/esr_feature_check
 	tests/verify_examples.sh
 	tests/bin/esr_feature_check data/commands.txt
 
-tests/bin/esr_feature_check: tests/feature_check.c src/builder.c src/cmddb.c src/util.c $(HDRS)
+tests/bin/esr_feature_check: tests/feature_check.c src/builder.c src/cmddb.c src/util.c src/pins.c $(HDRS)
 	@mkdir -p tests/bin
-	$(CC) $(WARN) $(CFLAGS) $(CPPFLAGS) -Isrc -o $@ tests/feature_check.c src/builder.c src/cmddb.c src/util.c
+	$(CC) $(WARN) $(CFLAGS) $(CPPFLAGS) -Isrc -o $@ tests/feature_check.c src/builder.c src/cmddb.c src/util.c src/pins.c
 
 feature-test: esr tests/bin/esr_feature_check
 	tests/bin/esr_feature_check data/commands.txt
@@ -78,7 +78,17 @@ user-safety-test: esr
 	python3 tests/user_safety_check.py
 	python3 tests/output_guard_check.py
 
-.PHONY: design-test
+.PHONY: design-test live-search-test live-run-test
+
+live-search-test: esr
+	python3 tests/live_search_check.py
+
+live-run-test: tests/bin/esr_runner_live
+	tests/bin/esr_runner_live
+
+tests/bin/esr_runner_live: tests/runner_live_check.c src/runner.c src/util.c $(HDRS)
+	@mkdir -p tests/bin
+	$(CC) $(WARN) $(CFLAGS) $(CPPFLAGS) -Isrc -o $@ tests/runner_live_check.c src/runner.c src/util.c
 design-test: esr
 	python3 tests/design_check.py
 

@@ -1,0 +1,22 @@
+#ifndef ESR_PINS_H
+#define ESR_PINS_H
+
+#include "cmddb.h"
+
+#define MAX_PINNED_COMMANDS 3
+
+typedef struct {
+    int command[MAX_PINNED_COMMANDS];
+    int count;
+} CommandPins;
+
+/* config_dir is the absolute application settings directory.
+ * A missing preferences file is an empty list. Returns 0 or -1 on error. */
+int pins_load(CommandPins *pins, const CommandDB *db, const char *config_dir);
+
+/* The caller creates config_dir first. Updates pins after saving.
+ * Returns 0, -1 on error, or -2 if the list is already full. */
+int pins_toggle(CommandPins *pins, const CommandDB *db,
+                const char *config_dir, int cmd_index);
+
+#endif
