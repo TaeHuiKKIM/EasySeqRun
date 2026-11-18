@@ -768,10 +768,11 @@ static void rebuild_flow(void)
     }
     const Analysis *analysis = app.analyzed ? &app.an : NULL;
     const RunResult *run = run_matches_analysis() ? &app.run : NULL;
+    /* 연결 원리 화면은 나뉘지 않으므로 전체 본문 폭에 맞춰 그림 배치를 정한다. */
     if (app.flow_detail)
-        view_tui_flow_detail(&app.docs[SCR_FLOW], analysis, run);
+        view_tui_flow_detail(&app.docs[SCR_FLOW], analysis, run, frame_width());
     else
-        view_tui_flow(&app.docs[SCR_FLOW], analysis, run);
+        view_tui_flow(&app.docs[SCR_FLOW], analysis, run, frame_width());
 }
 
 static void rebuild_all(void)
@@ -1053,6 +1054,8 @@ static void render(void)
 
     /* Refresh only the presentation; analysis/execution remains explicit. */
     if (app.screen == SCR_RUN) rebuild_run();
+    /* 창 크기가 바뀌면 연결 그림을 나란히/세로 배치로 다시 정한다. */
+    if (app.screen == SCR_FLOW) rebuild_flow();
     /* 내용 */
     const Doc *doc;
     int *scroll;

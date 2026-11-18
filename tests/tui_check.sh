@@ -94,12 +94,22 @@ CH=$(ps -o pid= --ppid "$PID" | wc -l)
     || fail "T9 정리" "fd $FD1->$FD2, 자식 $CH"
 
 keys 4; keys Home
-check "T10 간단 흐름: 파일과 통로, 실제 출력" "[ 파일 input.txt ]" "파이프의 쓰기 끝" "실제 출력: 6" "센 과정 예시: 0 -> 1 -> 2 -> 3 -> ... -> 6"
-keys d
-check "T10a 상세 흐름: 명령별 입출력" "자식 1: cat input.txt" "[ 파이프: 명령 연결 통로 ]" "자식 2: wc -l"
+check "T10 간단 흐름: 파일, 나란한 두 명령, 실제 출력" "[ 파일 input.txt ]" "| 자식 1: cat input.txt" "| 자식 2: wc -l" "쓰기 끝 --> 읽기 끝" "줄바꿈 수를 셉니다" "실제 최종 출력: 6"
+if screen_text | grep -qF '센 과정'; then fail "T10s 센 과정 예시 제거"; else pass "T10s 센 과정 예시 제거"; fi
 keys End
-check "T10b 상세 흐름: 종료 상태와 실행 순서" "명령 연결 파이프" "[핵심 실행 순서]" "fork 2회" "waitpid"
-if screen_text | grep -qF '[일반 원리]'; then fail "T10c 중복 원리 표 제거"; else pass "T10c 중복 원리 표 제거"; fi
+check "T10t 간단 흐름: 표시 시점 데이터, 줄바꿈 기호, EOF" "표시 시점에 읽은 input.txt" "\\n = 줄바꿈 문자" "EOF를 확인하고 결과를 출력합니다"
+keys d
+check "T10a 상세 흐름: 같은 그림에 fork, execvp, dup2, 종료 상태" "fork() 2번 호출" "자식 1: cat input.txt" "execvp()로 cat 실행" "dup2: 1번 -> 쓰기 끝" "dup2: 0번 <- 읽기 끝" "종료 코드 0 (성공)"
+keys End
+check "T10b 상세 흐름: 보조 정보 PID, fd" "명령 연결 파이프: 읽기 끝 fd" "cat PID:" "wc PID:"
+if screen_text | grep -qF -e '[일반 원리]' -e '[핵심 실행 순서]'; then fail "T10c 중복 원리 표 제거"; else pass "T10c 중복 원리 표 제거"; fi
+tmux resize-window -t "$S" -x 80 -y 24; sleep 0.6; keys Home
+check "T10d 80x24 상세: 두 명령 상자 나란히" "| 자식 1: cat input.txt |" "| 자식 2: wc -l"
+keys d; keys Home
+check "T10e 80x24 간단 보기로 전환" "| 자식 1: cat input.txt" "줄바꿈 수를 셉니다"
+tmux resize-window -t "$S" -x 140 -y 40; sleep 0.6
+check "T10f 넓은 창: 파일 상자가 왼쪽, 표시 시점 내용" "| input.txt" "파일 읽기" "(표시 시점 내용)" "실제 최종 출력: 6"
+tmux resize-window -t "$S" -x 100 -y 30; sleep 0.6
 
 keys 3; keys e; keys C-u; text "grep 바나나 korean.txt"; keys Enter; keys Enter; keys End
 check "T11 한글 인자 실행과 한글 출력" "      바나나"
