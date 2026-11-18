@@ -190,10 +190,12 @@ void view_command(Doc *d, const CommandDB *db, int cmd_index, const AllowList *a
     doc_add(d, ST_STATIC, "[고정 예시] 데이터 파일에 미리 적어 둔 내용입니다. 이번에 실행한 결과가 아닙니다.");
     kv(d, ST_CODE, 2, "명령", x->cmd);
     if (x->file) {
+        doc_blank(d);
         doc_add_ind(d, ST_LABEL, 2, "%s 내용 (각 줄 끝에 줄바꿈 있음)", x->file);
         for (int i = 0; i < x->nin; i++)
             doc_add_ind(d, ST_CODE, 6, "%s", x->in[i]);
     }
+    doc_blank(d);
     doc_add_ind(d, ST_LABEL, 2, "예상 출력");
     if (x->no_output)
         doc_add_ind(d, ST_DIM, 6, "(출력 없음)");
@@ -940,8 +942,8 @@ void view_tui_command(Doc *d, const CommandDB *db, int cmd_index, const AllowLis
     const AllowEntry *e;
     const char *why;
     PolicyVerdict pv = policy_check(al, c->name, &e, &why);
-    doc_add(d, pv == POL_ALLOWED ? ST_OK : ST_BAD, "실행 허용: %s",
-                pv == POL_ALLOWED ? (e->kind == RUN_CONFIRM ? "파일 변경 전 확인 필요" : "가능") : why);
+    if (pv != POL_ALLOWED) doc_add(d, ST_BAD, "%s", why);
+    else if (e->kind == RUN_CONFIRM) doc_add(d, ST_WARN, "파일 변경 전 확인 필요");
     if (c->has_example) {
         const ExampleInfo *x = &c->ex;
         doc_blank(d);
@@ -949,10 +951,12 @@ void view_tui_command(Doc *d, const CommandDB *db, int cmd_index, const AllowLis
         doc_add(d, ST_CODE, "%s", x->cmd);
 
         if (x->file) {
+            doc_blank(d);
             doc_add(d, ST_LABEL, "입력 파일: %s", x->file);
             for (int i = 0; i < x->nin; i++)
                 doc_add_ind(d, ST_CODE, 2, "%s", x->in[i]);
         }
+        doc_blank(d);
         doc_add(d, ST_LABEL, "예상 출력");
         if (x->no_output) doc_add_ind(d, ST_DIM, 2, "(출력 없음)");
         for (int i = 0; i < x->nout; i++)
@@ -967,8 +971,6 @@ void view_tui_analysis(Doc *d, const Analysis *a)
     doc_clear(d);
     if (a->fatal) doc_add(d, ST_BAD, "%s", a->fatal_msg);
     if (a->can_run) {
-        doc_add(d, a->needs_confirm ? ST_WARN : ST_OK, "%s",
-                a->needs_confirm ? "실행할 수 있습니다. 파일 변경 전에 다시 확인합니다." : "실행할 수 있습니다.");
         doc_add(d, ST_DIM, "명령 %d개 / 파이프 %d개", a->nsegs, a->npipes);
     } else {
         doc_add(d, ST_BAD, "이 명령은 실행할 수 없습니다.");
@@ -1025,11 +1027,9 @@ void view_tui_result(Doc *d, const CommandDB *db, const Analysis *a,
     else if (failed)
         doc_add(d, ST_BAD, "명령 실행에 실패했습니다. 아래 안내와 오류를 확인하세요.");
     else if (uncertain)
-        doc_add(d, ST_WARN, "실행 상태를 확인하지 못했습니다. 자세히 읽기에서 기록을 확인하세요.");
+        doc_add(d, ST_WARN, "실행 상태를 확인하지 못했습니다. 실행 기록을 펼쳐 확인하세요.");
     else if (no_match)
         doc_add(d, ST_NORMAL, "일치하는 줄이 없습니다. grep 검색을 마쳤습니다.");
-    else
-        doc_add(d, ST_OK, "실행을 마쳤습니다.");
 
     int output_start = -1, output_end = full.n, hint_start = -1;
     for (int i = 0; i < full.n; i++) {
@@ -1057,6 +1057,9 @@ void view_tui_result(Doc *d, const CommandDB *db, const Analysis *a,
                 full.lines[i + 1].style == ST_DIM &&
                 !strcmp(full.lines[i + 1].text, "      (없음)")) {
                 i++;
+                continue;
+            }
+            if (tui_heading(line, "  표준 출력 (") && !a->plan.out_file[0]) {
                 continue;
             }
             /* Remove only the presentation indent, preserving spaces printed by the command. */
@@ -1458,7 +1461,7 @@ void view_tui_help(Doc *d, const CommandDB *db)
     doc_add_bullet(d, ST_NORMAL, 2, "F2: 전체 명령 보기 / 설명에서 F3: 옵션 선택");
     doc_add_bullet(d, ST_NORMAL, 2, "옵션 창: Space 선택, v 값 수정, Tab 인자 수정, F10 명령 확인");
     doc_add_bullet(d, ST_NORMAL, 2, "방향키: 선택 또는 스크롤 / PgUp, PgDn: 한 페이지 이동");
-    doc_add_bullet(d, ST_NORMAL, 2, "o: 자세히 읽기 / d: 연결 원리 상세 / n, p: 다른 명령 설명");
+    doc_add_bullet(d, ST_NORMAL, 2, "o: 설명 또는 실행 기록 펼치기 / d: 연결 원리 상세 / n, p: 다른 명령 설명");
     doc_add_bullet(d, ST_NORMAL, 2, "Ctrl+U: 입력 지우기 / ?: 도움말 / q: 종료");
     doc_blank(d);
     list_registered_keywords(d, db);

@@ -32,3 +32,5 @@
 - [조작 버튼과 화면 정렬](2026-11-18-boxes/README.md)
 
 - [검색 후보와 결과 복원](2026-11-18-search-return/README.md)
+
+- [복사 명령 설명](../screenshots/2026-11-18-disclosure/detail.jpg) · [pwd 실제 출력](../screenshots/2026-11-18-disclosure/result.jpg) · Chrome과 Ubuntu ttyd로 촬영.

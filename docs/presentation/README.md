@@ -79,3 +79,5 @@
 - [조작 버튼과 화면 정렬](../screenshots/2026-11-18-boxes/README.md)
 
 - [검색 후보와 결과 복원](../changes/2026-11-18-search-return.md)
+
+- [명령 설명과 실행 결과 시연](../changes/2026-11-18-disclosure.md) · cp의 옵션과 입력 예시를 살펴보고 pwd 실행 결과에서 기록을 펼친다.

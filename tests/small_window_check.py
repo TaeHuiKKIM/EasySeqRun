@@ -12,7 +12,7 @@ def prepare(t, state):
     if state == 'confirm':
         t.click('3 구성/실행')
         t.send('cp input.txt copy.txt\r')
-        t.expect('실행 판정: 가능')
+        t.expect('실행하기')
         t.click('[ 실행하기 ]')
         t.expect('실행할까요?')
 

@@ -29,8 +29,8 @@ with tempfile.TemporaryDirectory(prefix='esr-tutorial-') as work:
     t = Terminal(work)
     try:
         assert '1/4' not in t.text(), 'Completed tutorial repeated on next launch'
-        t.send('wc\r'); t.click('[ 설명 읽기 ]'); t.click('[ 자세히 읽기 ]')
-        t.click('[ 안내 ]'); t.expect('1/4')
+        t.send('wc\r'); t.click('[ 설명 읽기 ]'); t.click('[ 설명 펼치기 ]')
+        t.click('[ 사용 안내 ]'); t.expect('1/4')
         t.click('건너뛰기')
         assert '1/4' not in t.text()
         t.click('[ 종료 ]'); t.wait_exit()
