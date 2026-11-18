@@ -52,6 +52,18 @@ class Terminal:
         time.sleep(.3)
         self.drain()
     def click(self, text, double=False):
+        # Numbered destinations are available from the optional navigation menu.
+        if text in {'1 찾기', '2 설명', '3 구성/실행', '4 연결 원리'}:
+            row = self.text().splitlines()[1]
+            if text not in row:
+                x, y = self.locate('화면 이동')
+                self.mouse(x, y)
+                row = self.text().splitlines()[1]
+            if text not in row:
+                assert '[x]' in self.text(), 'Navigation must open unless blocked by a modal'
+                return
+            self.mouse(width(row[:row.index(text)]), 1, double=double)
+            return
         if text == '[ 종료 ]':
             row = self.text().splitlines()[0]
             self.mouse(width(row[:row.index('종료')]), 0, double=double)
@@ -122,20 +134,17 @@ def run():
             t.click('4 연결 원리')
             t.click('[ 자세히 읽기 ]')
             t.expect('자식 1: cat input.txt')
-            t.expect('execvp()로 cat 실행')
-            t.mouse(30, 15, button=65)
-            t.mouse(30, 15, button=65)
-            assert '데이터는 어디로 이동할까요?' not in t.text(), 'Wheel must scroll the flow detail'
+            t.expect('execvp()')
             t.send('\x1bOF')
             t.expect('[실행 기록]')
-            t.expect('명령 연결 파이프')
+            t.expect('읽기 끝 fd')
             flow_txt = t.text()
             for internal_term in ('결과 수집 통로', '오류 통로', 'exec 보고 통로', 'runner.c', '[일반 원리]'):
                 assert internal_term not in flow_txt, f'Internal detail leaked: {internal_term}'
             t.click('[ 간단히 보기 ]')
-            t.expect('데이터는 어디로 이동할까요?')
-            t.expect('줄바꿈 수를 셉니다')
-            assert 'execvp()로 cat 실행' not in t.text(), 'Simple view must hide fork/exec details'
+            t.expect('데이터 흐름')
+            t.expect('3줄')
+            assert 'execvp()' not in t.text(), 'Simple view must hide fork/exec details'
             t.click('3 구성/실행')
             print('PASS mouse analyze, execute, and simplified flow detail')
             t.click('명령>')

@@ -1,8 +1,11 @@
 #include "cmddb.h"
 #include "builder.h"
+#include "pins.h"
 #include <assert.h>
 #include <locale.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include <string.h>
 
 int main(int argc, char **argv)
@@ -25,6 +28,63 @@ int main(int argc, char **argv)
     assert(!cmddb_search(&db, "고양이", &so));
     assert(!cmddb_search(&db, "파일을 복사하고 싶어요", &so));
     puts("PASS aliases, duplicate suppression, empty and unknown queries");
+    SearchSuggestion hints[MAX_SEARCH_SUGGESTIONS];
+    assert(cmddb_suggest(&db, "\u3142", hints) == MAX_SEARCH_SUGGESTIONS);
+    assert(!strcmp(hints[0].query, "\ubcf5\uc0ac"));
+    assert(!strcmp(db.cmds[hints[0].cmd_index].name, "cp"));
+    assert(cmddb_search(&db, hints[0].query, &so) &&
+           !strcmp(so.matches[0].cmdline, "cp -v fruits.txt backup.txt"));
+    assert(cmddb_suggest(&db, "\u1107\u1109", hints) > 0);
+    assert(!strcmp(hints[0].query, "\ubcf5\uc0ac"));
+    assert(cmddb_suggest(&db, "\u3148 \u3145", hints) > 0);
+    assert(!strcmp(hints[0].query, "\uc904 \uc218"));
+    assert(cmddb_suggest(&db, "\ubd99", hints) > 0);
+    assert(!strcmp(hints[0].query, "\ub0b4\uc6a9 \ubcf4\uae30"));
+    assert(cmddb_suggest(&db, "WC", hints) > 0 && !strcmp(hints[0].query, "wc"));
+    /* A data file can define a keyword with the same normalized text as
+     * a command. It should still occupy just one of the three slots. */
+    assert(db.nkws < MAX_KEYWORDS);
+    db.kws[db.nkws] = db.kws[0];
+    db.kws[db.nkws++].word = "W C";
+    assert(cmddb_suggest(&db, "wc", hints) == 1);
+    db.nkws--;
+    assert(!cmddb_suggest(&db, " ", hints));
+    assert(!cmddb_suggest(&db, "\u314f", hints)); /* vowel, not an initial */
+    assert(!cmddb_suggest(&db, "\xff", hints));  /* malformed UTF-8 */
+    assert(!cmddb_suggest(&db, "xyzzynotfound", hints));
+    puts("PASS live suggestions: three results, source examples, jamo and aliases");
+    char config[] = "/tmp/esr-pins-test.XXXXXX";
+    assert(mkdtemp(config));
+    CommandPins pins, reloaded;
+    assert(pins_load(&pins, &db, config) == 0 && pins.count == 0);
+    int pin_wc = cmddb_command_index(&db, "wc");
+    int pin_ls = cmddb_command_index(&db, "ls");
+    int pin_cat = cmddb_command_index(&db, "cat");
+    int pin_cp = cmddb_command_index(&db, "cp");
+    assert(pins_toggle(&pins, &db, config, pin_wc) == 0);
+    /* A second window may start with a stale, empty view of the file. */
+    reloaded = (CommandPins){0};
+    assert(pins_toggle(&reloaded, &db, config, pin_ls) == 0);
+    assert(pins_toggle(&pins, &db, config, pin_cat) == 0);
+    assert(pins.count == 3 && pins.command[0] == pin_wc &&
+           pins.command[1] == pin_ls && pins.command[2] == pin_cat);
+    assert(pins_toggle(&pins, &db, config, pin_cp) == -2);
+    assert(pins_toggle(&pins, &db, config, pin_wc) == 0);
+    assert(pins_load(&reloaded, &db, config) == 0 && reloaded.count == 2 &&
+           reloaded.command[0] == pin_ls && reloaded.command[1] == pin_cat);
+    char setting[128];
+    snprintf(setting, sizeof setting, "%s/pinned-commands", config);
+    FILE *pinfile = fopen(setting, "r");
+    assert(pinfile);
+    char contents[64];
+    size_t bytes = fread(contents, 1, sizeof contents - 1, pinfile);
+    contents[bytes] = '\0';
+    assert(fclose(pinfile) == 0 && !strcmp(contents, "ls\ncat\n"));
+    assert(unlink(setting) == 0);
+    snprintf(setting, sizeof setting, "%s/.pinned-commands.lock", config);
+    assert(unlink(setting) == 0 && rmdir(config) == 0);
+    assert(pins_toggle(&pins, &db, config, pin_wc) == -1 && pins.count == 2);
+    puts("PASS pins survive restart, save only names and preserve concurrent updates");
     CommandBuilder b;
     const CommandInfo *ls = cmddb_find_command(&db,"ls");
     assert(builder_init(&b,ls,"ls -ial 경로") == 0);

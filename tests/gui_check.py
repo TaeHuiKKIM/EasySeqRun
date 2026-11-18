@@ -47,7 +47,8 @@ def run():
         t = Terminal(work)
         try:
             home = t.text()
-            assert '검색창에 할 일을 입력하세요' in home
+            assert '무엇을 하고 싶어요?' in home and '예: 줄 수' in home
+            assert '3 구성/실행' not in home
             assert not any(word in home for word in ['어떤 작업', '바로 시작하기', '사용 순서', '도움말'])
             print('PASS home contains only search prompt and essential actions')
             def footer_pos(label):

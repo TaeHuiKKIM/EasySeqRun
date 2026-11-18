@@ -59,7 +59,7 @@ start_session() {   # $1 = 끝난 뒤 남길 파일 접두사
 
 echo "== 화면 모드 (tmux 100x30) =="
 start_session normal
-check "T1 시작 화면" "검색어>" "1 찾기" "검색창에 할 일을 입력하세요"
+check "T1 시작 화면" "검색어>" "무엇을 하고 싶어요?" "예: 줄 수"
 
 text "복사"; keys Enter
 check "T2 한글 검색어 입력과 결과" "cp -v fruits.txt backup.txt" "함께 알아볼 명령" "원본은 그대로 남음"
@@ -94,21 +94,26 @@ CH=$(ps -o pid= --ppid "$PID" | wc -l)
     || fail "T9 정리" "fd $FD1->$FD2, 자식 $CH"
 
 keys 4; keys Home
-check "T10 간단 흐름: 파일, 나란한 두 명령, 실제 출력" "[ 파일 input.txt ]" "| 자식 1: cat input.txt" "| 자식 2: wc -l" "쓰기 끝 --> 읽기 끝" "줄바꿈 수를 셉니다" "실제 최종 출력: 6"
-if screen_text | grep -qF '센 과정'; then fail "T10s 센 과정 예시 제거"; else pass "T10s 센 과정 예시 제거"; fi
-keys End
-check "T10t 간단 흐름: 표시 시점 데이터, 줄바꿈 기호, EOF" "표시 시점에 읽은 input.txt" "\\n = 줄바꿈 문자" "EOF를 확인하고 결과를 출력합니다"
+check "T10 간단 흐름: 한 줄에 파일, 두 명령, 실제 출력" "input.txt" "cat" "파이프" "wc -l" "6줄"
+screen_text | grep -qE 'input[.]txt.*cat.*wc -l.*6줄' && pass "T10s 파일에서 결과까지 가로로 배치" || fail "T10s 가로 그림"
+cp "$WORK/input.txt" "$WORK/input.before"
+printf 'CHANGED_AFTER_RUN\n' > "$WORK/input.txt"
+keys Home
+check "T10t 원본 변경과 무관한 실행 기록" "6줄"
+if screen_text | grep -qF -e 'CHANGED_AFTER_RUN' -e '표시 시점' -e '동시 실행과 EOF'; then fail "T10t 간단 화면에 현재 파일이나 긴 설명 노출"; fi
+mv "$WORK/input.before" "$WORK/input.txt"
 keys d
-check "T10a 상세 흐름: 같은 그림에 fork, execvp, dup2, 종료 상태" "fork() 2번 호출" "자식 1: cat input.txt" "execvp()로 cat 실행" "dup2: 1번 -> 쓰기 끝" "dup2: 0번 <- 읽기 끝" "종료 코드 0 (성공)"
+check "T10a 상세 흐름: fork, execvp, dup2, 종료 상태" "fork()" "자식 1: cat input.txt" "execvp()" "dup2" "종료 코드 0 (성공)"
 keys End
-check "T10b 상세 흐름: 보조 정보 PID, fd" "명령 연결 파이프: 읽기 끝 fd" "cat PID:" "wc PID:"
+check "T10b 상세 흐름: 보조 정보 PID, fd" "읽기 끝 fd" "cat PID:" "wc PID:"
 if screen_text | grep -qF -e '[일반 원리]' -e '[핵심 실행 순서]'; then fail "T10c 중복 원리 표 제거"; else pass "T10c 중복 원리 표 제거"; fi
 tmux resize-window -t "$S" -x 80 -y 24; sleep 0.6; keys Home
-check "T10d 80x24 상세: 두 명령 상자 나란히" "| 자식 1: cat input.txt |" "| 자식 2: wc -l"
+check "T10d 80x24 상세: 가로 그림 유지" "input.txt" "cat" "wc -l" "6줄"
 keys d; keys Home
-check "T10e 80x24 간단 보기로 전환" "| 자식 1: cat input.txt" "줄바꿈 수를 셉니다"
+check "T10e 80x24 간단 보기로 전환" "6줄"
+if screen_text | grep -qF -e 'fork()' -e 'execvp()'; then fail "T10e 상세 정보 숨김"; fi
 tmux resize-window -t "$S" -x 140 -y 40; sleep 0.6
-check "T10f 넓은 창: 파일 상자가 왼쪽, 표시 시점 내용" "| input.txt" "파일 읽기" "(표시 시점 내용)" "실제 최종 출력: 6"
+check "T10f 넓은 창: 실제 결과 유지" "input.txt" "wc -l" "6줄"
 tmux resize-window -t "$S" -x 100 -y 30; sleep 0.6
 
 keys 3; keys e; keys C-u; text "grep 바나나 korean.txt"; keys Enter; keys Enter; keys End
@@ -137,14 +142,14 @@ keys y
 check "T20e y 로 실행: 출력은 파일로" "출력은 파일로 갔으므로 화면에는 보이지 않습니다" "실행 후 memo.txt: 있음 (파일, 20바이트)"
 [ "$(cat "$WORK/memo.txt")" == "$(cd "$WORK" && sort fruits.txt)" ] && pass "T20f memo.txt 가 sort 결과로 바뀜" || fail "T20f"
 keys 4
-check "T20g 연결 원리: 마지막에 파일" "[ 파일 memo.txt ]"
+check "T20g 연결 원리: 마지막에 파일" "memo.txt"
 keys 3; keys e; keys C-u; text "wc -l < input.txt"; keys Enter; keys Enter; keys o; keys End
 check "T21 < 실행 (확인 창 없이)" "input.txt 파일 (< 리다이렉션)" "      6"
 
 tmux resize-window -t "$S" -x 60 -y 20; sleep 0.6
 check "T14 작은 터미널: 최소 크기 안내 (충돌 없음)" "터미널이 작습니다" "최소 80x24"
 tmux resize-window -t "$S" -x 100 -y 30; sleep 0.6
-check "T14b 다시 키우면 정상 화면" "1 찾기"
+check "T14b 다시 키우면 기존 실행 화면 유지" "명령> wc -l < input.txt"
 
 keys "?"
 check "T15 도움말" "도움말"
@@ -173,7 +178,7 @@ fi
 tmux kill-session -t "$S" 2>/dev/null
 
 echo "== 실행 중에 SIGTERM을 받을 때 =="
-# 실행 중에는 키를 받지 않으므로, 시간 제한(-t 3)으로 실행이 끝난 뒤 종료되어야 한다.
+# 실행 중 SIGTERM을 받아도 두 자식과 터미널을 즉시 정리한다.
 tmux new-session -d -s "$S" -x 100 -y 30 \
     "cd '$WORK' && export LC_ALL=C.UTF-8; stty -g > busy_before; '$ROOT/esr' -t 3; echo \$? > busy_exit; stty -g > busy_after; sleep 60"
 wait_for "검색어>" || fail "T19 시작"
@@ -188,7 +193,7 @@ for _ in $(seq 1 50); do [ -e "$WORK/busy_exit" ] && break; sleep 0.2; done
 T1=$(date +%s)
 LEFT=$(pgrep -f "^seq 1 999999999" | wc -l)
 if [ -e "$WORK/busy_exit" ] && cmp -s "$WORK/busy_before" "$WORK/busy_after" && [ "$LEFT" -eq 0 ]; then
-    pass "T19 실행 중(자식 ${CH_RUNNING}개) SIGTERM -> 시간 제한 후 종료($((T1 - T0))초 뒤), 터미널 복원, 남은 seq 없음"
+    pass "T19 실행 중(자식 ${CH_RUNNING}개) SIGTERM -> 실행 중지 후 종료($((T1 - T0))초 뒤), 터미널 복원, 남은 seq 없음"
 else
     fail "T19" "exit 파일 $( [ -e "$WORK/busy_exit" ] && echo 있음 || echo 없음), 남은 seq $LEFT"
 fi

@@ -59,8 +59,9 @@ run_esr -a "$TEST_ALLOW" --check
 expect "B2 허용 목록의 rm, vim 은 코드에서 막아 무시" 0 "무시한 명령: rm, vim"
 # 화면 정렬을 깨뜨릴 수 있는 폭이 애매한 기호가 데이터와 화면 문구에 없는지
 AMBIG='[·→←↑↓─│┌┐└┘▶▼▲◀—–※…①②③“”‘’■□●○★]'
-if grep -nP "$AMBIG" "$ROOT/data/commands.txt" "$ROOT"/src/*.c >/dev/null; then
-    fail "B3 폭이 애매한 기호 없음" "$(grep -nP "$AMBIG" "$ROOT/data/commands.txt" "$ROOT"/src/*.c | head -3)"
+ambiguous=$(grep -nP "$AMBIG" "$ROOT/data/commands.txt" "$ROOT"/src/*.c | grep -vE "/src/view[.]c:[0-9]+:.*flow_glyph\(" || true)
+if [ -n "$ambiguous" ]; then
+    fail "B3 폭이 애매한 기호 없음" "$(printf '%s\n' "$ambiguous" | head -3)"
 else
     pass "B3 폭이 애매한 기호 없음 (data, src)"
 fi

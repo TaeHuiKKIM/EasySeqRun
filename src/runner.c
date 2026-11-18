@@ -283,14 +283,17 @@ static void wait_child(ProcRecord *p, int flags)
     }
 }
 
-static void kill_live_children(RunResult *res)
+static void signal_live_children(RunResult *res, pid_t group, int signo)
 {
+    /* 리더의 PID는 마지막 정리까지 회수하지 않는다. 그래야 그룹이 빈 경우에도
+     * 같은 숫자가 다른 실행의 프로세스 그룹으로 재사용되지 않는다. */
+    int group_sent = group > 0 && kill(-group, signo) == 0;
     for (int i = 0; i < res->ncmds; i++) {
         ProcRecord *p = &res->proc[i];
         /* 아직 회수하지 않은 자식만. 회수 전이므로 PID가 재사용될 걱정이 없다. */
         if (p->pid > 0 && !p->reaped) {
-            kill(p->pid, SIGKILL);
-            p->killed_by_esr = 1;
+            if (group_sent || kill(p->pid, signo) == 0)
+                p->killed_by_esr = 1;
         }
     }
 }
@@ -319,7 +322,25 @@ static void read_exec_report(int report_rd, ProcRecord *p)
     }
 }
 
-int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
+/* 리더를 회수하지 않고 종료 여부만 확인한다. 다른 자식은 즉시 회수한다. */
+static int child_still_running(ProcRecord *p, pid_t group)
+{
+    if (p->pid <= 0 || p->reaped)
+        return 0;
+    if (p->pid != group) {
+        wait_child(p, WNOHANG);
+        return !p->reaped;
+    }
+    siginfo_t status = {0};
+    int rc;
+    do {
+        rc = waitid(P_PID, (id_t)p->pid, &status, WEXITED | WNOHANG | WNOWAIT);
+    } while (rc < 0 && errno == EINTR);
+    return rc < 0 ? errno != ECHILD : status.si_pid == 0;
+}
+
+int runner_run_live(const ExecPlan *plan, int timeout_sec, RunResult *res,
+                    RunProgress progress, void *context)
 {
     memset(res, 0, sizeof *res);
     res->timeout_sec = timeout_sec;
@@ -347,6 +368,24 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
         res->elapsed_ms = now_ms() - start;
         return -1;
     }
+    if (progress) {
+        /* 자동 회수되면 리더의 PID로 프로세스 그룹을 안전하게 식별할 수 없다.
+         * 호출자가 정한 시그널 설정은 바꾸지 않고 실행 전에 검사한다. */
+        struct sigaction child_action;
+        if (sigaction(SIGCHLD, NULL, &child_action) < 0) {
+            snprintf(res->setup_error, sizeof res->setup_error,
+                     "SIGCHLD 설정 확인 실패: %s", strerror(errno));
+        } else if (child_action.sa_handler == SIG_IGN ||
+                   (child_action.sa_flags & SA_NOCLDWAIT)) {
+            snprintf(res->setup_error, sizeof res->setup_error,
+                     "SIGCHLD 자동 회수 설정에서는 실행 중지를 사용할 수 없습니다.");
+        }
+        if (res->setup_error[0]) {
+            res->setup_failed = 1;
+            res->elapsed_ms = now_ms() - start;
+            return -1;
+        }
+    }
     res->ncmds = plan->ncmds;
     long long deadline = start + (long long)timeout_sec * 1000;
     int report_rd[MAX_PIPELINE_CMDS];
@@ -361,6 +400,7 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
         argv[i][plan->nwords[i]] = NULL;
     }
 
+    pid_t group = 0;
     PipeSet ps;
     pipeset_init(&ps);
 
@@ -415,6 +455,8 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
             close(report[READ_END]);
             for (int k = 0; k < i; k++)
                 close_fd(&report_rd[k]);
+            if (progress && setpgid(0, group) < 0)
+                report_and_exit(report[WRITE_END], STAGE_PROCESS_GROUP, EXIT_EXEC_FAILED);
             child_setup_and_exec(i, plan, &ps, report[WRITE_END], argv[i]);
             /* 돌아오지 않음 */
         }
@@ -424,6 +466,21 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
         close(report[WRITE_END]);
         report_rd[i] = report[READ_END];
         p->exec_check = EXEC_UNCONFIRMED;
+        /* 양쪽에서 그룹을 설정해 fork 이후 부모/자식 실행 순서에 의존하지 않는다.
+         * EACCES이면 자식이 이미 exec를 성공했고 자식 쪽 설정이 완료된 상태다. */
+        if (progress) {
+            if (group == 0)
+                group = pid;
+            if (setpgid(pid, group) < 0 && errno != EACCES) {
+                snprintf(res->setup_error, sizeof res->setup_error,
+                         "setpgid() 실패: %s", strerror(errno));
+                res->setup_failed = 1;
+                /* 그룹에 가입하지 못한 이 자식도 반드시 정리한다. */
+                if (kill(pid, SIGKILL) == 0)
+                    p->killed_by_esr = 1;
+                break;
+            }
+        }
         /* FIFO open도 막힐 수 있으므로 여기서는 보고를 기다리지 않는다.
          * 아래 poll에서 출력과 exec 보고, 자식 종료를 같은 기한으로 감시한다. */
         /* exec가 실패해도 다음 명령은 그대로 실행한다. bash도 파이프라인의
@@ -432,7 +489,7 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
 
     if (res->setup_failed) {
         /* 일부 자식만 만들어졌다면 강제로 끝내고(아래 cleanup에서) 회수한다. */
-        kill_live_children(res);
+        signal_live_children(res, group, SIGKILL);
         goto cleanup;
     }
 
@@ -483,22 +540,34 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
         pfd[k].events = POLLIN;
 
     int open_count = nfds;
+    long long cancel_deadline = 0;
+    long long next_progress = start;
     char buf[READ_CHUNK];
 
     for (;;) {
         int live_count = 0;
-        for (int i = 0; i < res->ncmds; i++) {
-            wait_child(&res->proc[i], WNOHANG);
-            if (res->proc[i].pid > 0 && !res->proc[i].reaped)
-                live_count++;
-        }
-        if (open_count == 0 && live_count == 0)
+        for (int i = 0; i < res->ncmds; i++)
+            live_count += child_still_running(&res->proc[i], group);
+        if (open_count == 0 && live_count == 0 && !res->cancelled)
             break;
-        long long remaining = deadline - now_ms();
+
+        long long now = now_ms();
+        if (progress && now >= next_progress &&
+            now < (res->cancelled ? cancel_deadline : deadline)) {
+            res->elapsed_ms = now - start;
+            int stop = progress(res, context);
+            next_progress = now_ms() + 20;
+            if (stop && !res->cancelled) {
+                res->cancelled = 1;
+                signal_live_children(res, group, SIGTERM);
+                cancel_deadline = now_ms() + 150;
+            }
+        }
+        long long remaining = (res->cancelled ? cancel_deadline : deadline) - now_ms();
         if (remaining <= 0) {
-            /* 시간 초과: 남은 자식을 강제로 끝낸다. 회수는 5단계에서 한다. */
-            res->timed_out = 1;
-            kill_live_children(res);
+            /* 중지 유예를 넘기거나 실행 제한에 도달하면 남은 그룹을 정리한다. */
+            res->timed_out = !res->cancelled;
+            signal_live_children(res, group, SIGKILL);
             break;
         }
         /* 출력 EOF 뒤 살아 있는 자식도 살핀다. fd가 모두 닫혀도
@@ -511,7 +580,7 @@ int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
             snprintf(res->setup_error, sizeof res->setup_error,
                      "poll() 실패: %s", strerror(errno));
             res->setup_failed = 1;
-            kill_live_children(res);
+            signal_live_children(res, group, SIGKILL);
             break;
         }
         for (int k = 0; k < nfds; k++) {
@@ -553,6 +622,11 @@ cleanup:
     return res->setup_failed ? -1 : 0;
 }
 
+int runner_run(const ExecPlan *plan, int timeout_sec, RunResult *res)
+{
+    return runner_run_live(plan, timeout_sec, res, NULL, NULL);
+}
+
 void runner_free(RunResult *res)
 {
     free(res->out.data);
@@ -569,6 +643,7 @@ const char *fail_stage_name(FailStage st)
     case STAGE_OPEN_OUTPUT:  return "출력 파일 열기(> 또는 >> 의 open)";
     case STAGE_DUP2:         return "dup2";
     case STAGE_EXEC:         return "execvp";
+    case STAGE_PROCESS_GROUP: return "프로세스 그룹 지정(setpgid)";
     case STAGE_NONE:         break;
     }
     return "?";

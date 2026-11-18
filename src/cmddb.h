@@ -121,4 +121,16 @@ typedef struct {
 /* Exact names/keywords first, then partial names/keywords/aliases. No NLP. */
 int cmddb_search(const CommandDB *db, const char *query, SearchOutput *out);
 
+
+#define MAX_SEARCH_SUGGESTIONS 3
+typedef struct {
+    const char *query;  /* canonical keyword or command name; owned by db */
+    int cmd_index;      /* representative command (or -1) */
+} SearchSuggestion;
+
+/* Ranked, distinct suggestions without executing or changing the search.
+ * The returned count is 0..MAX_SEARCH_SUGGESTIONS. Empty input returns 0. */
+int cmddb_suggest(const CommandDB *db, const char *query,
+                  SearchSuggestion out[MAX_SEARCH_SUGGESTIONS]);
+
 #endif

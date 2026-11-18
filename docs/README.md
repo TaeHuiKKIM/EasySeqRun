@@ -23,7 +23,7 @@
 기존 [LEARNING.md](LEARNING.md)는 학습 설명, [ui-mouse-design.md](ui-mouse-design.md)와 [ui-gui-shell.md](ui-gui-shell.md)는 기존 설계/조사 문서다.
 [test-results](test-results/README.md)는 원본 기록이며 [ui-qa-2026-11-11](ui-qa-2026-11-11/)은 후속 검증 로그다. 새 검증으로 혼동하지 않는다.
 
-최신 기능: [부분 검색·목록·옵션 선택](changes/2026-11-11-search-catalog-options.md). 검색은 `src/cmddb.c`, 단일 명령 구성은 `src/builder.c`, 화면 이벤트는 `src/ui.c`를 본다. [해당 검증 자료](evidence/2026-11-11-discovery/README.md)는 원본 ZIP 로그와 구분한다.
+2026-11-11 변경: [부분 검색·목록·옵션 선택](changes/2026-11-11-search-catalog-options.md). 검색은 `src/cmddb.c`, 단일 명령 구성은 `src/builder.c`, 화면 이벤트는 `src/ui.c`를 본다. [해당 검증 자료](evidence/2026-11-11-discovery/README.md)는 원본 ZIP 로그와 구분한다.
 
 수정 전 소스 감사: [2026-11-14 강한 사용·예외 경로 감사](troubleshooting/2026-11-14-hard-use-audit.md). 기존 검사 통과와 별개로 미해결 문제가 재현되었으며 제품 수정 전 결과다.
 
@@ -36,4 +36,6 @@
 
 [2026-11-16 사용자 감사 후속 수정](troubleshooting/2026-11-16-user-fixes.md). 이전 감사의 미해결 표시는 당시 상태이며 후속 수정/검증을 함께 확인한다.
 
-최신 화면 개선: [터미널 디자인 변경](changes/2026-11-16-terminal-design.md), [계획](plans/2026-11-16-terminal-design.md), [실패와 수정](troubleshooting/2026-11-16-terminal-design.md), [최종 검증·촬영 상태](evidence/2026-11-16-terminal-design/README.md). 이전 기능/감사 기록은 당시 버전의 이력으로 보존한다.
+2026-11-16 화면 개선: [터미널 디자인 변경](changes/2026-11-16-terminal-design.md), [계획](plans/2026-11-16-terminal-design.md), [실패와 수정](troubleshooting/2026-11-16-terminal-design.md), [최종 검증·촬영 상태](evidence/2026-11-16-terminal-design/README.md). 이전 기능/감사 기록은 당시 버전의 이력으로 보존한다.
+
+현재 사용자 흐름: [실시간 검색·작업 고정·실행 중지·연결 그림](changes/2026-11-18-live-workflow.md), [검증 자료](evidence/2026-11-18-live-workflow/README.md).

@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(prefix='esr-tutorial-') as work:
         t.expect('1/4')
         t.click('검색어>'); t.send('\x15줄 수\r')
         t.expect('2/4')
-        t.click('4 연결 원리'); t.expect('[1 찾기]에서 명령')
+        t.click('4 연결 원리'); t.expect('검색에서 명령')
         t.click('1 찾기')
         t.click('[ 설명 읽기 ]'); t.expect('3/4')
         t.click('[ 이 명령 사용 ]'); t.expect('4/4')
