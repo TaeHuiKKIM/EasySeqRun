@@ -102,6 +102,10 @@ class Terminal:
     def resize(self, cols, rows):
         self.tmux('resize-window', '-t', self.name, '-x', str(cols), '-y', str(rows))
         self.drain()
+    def confirm_exit(self):
+        self.expect('프로그램을 종료할까요?')
+        self.send('y')
+        self.wait_exit()
     def wait_exit(self):
         end = time.monotonic() + 5
         while not (self.cwd / 'after').exists() and time.monotonic() < end:
@@ -219,7 +223,7 @@ def run():
             t.resize(100, 30)
             t.drain()
             t.click('[ 종료 ]')
-            t.wait_exit()
+            t.confirm_exit()
             print('PASS small terminal recovery and mouse quit')
         finally:
             t.close()

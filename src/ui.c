@@ -258,7 +258,7 @@ static size_t wide_to_utf8(const wchar_t *w, int n, char *out, size_t outsize);
 typedef enum {
     ACT_TAB0, ACT_TAB1, ACT_TAB2, ACT_TAB3,
     ACT_SEARCH, ACT_OPEN, ACT_EXAMPLE, ACT_ANALYZE, ACT_RUN,
-    ACT_EDIT, ACT_THEORY, ACT_HELP, ACT_CLOSE, ACT_QUIT,
+    ACT_EDIT, ACT_THEORY, ACT_HELP, ACT_CLOSE, ACT_QUIT, ACT_NEW_SEARCH,
     ACT_CONFIRM, ACT_CANCEL, ACT_MORE, ACT_BACK, ACT_CLEAR_QUERY, ACT_DISABLED, ACT_GUIDE, ACT_GUIDE_CLOSE, ACT_CATALOG, ACT_OPTIONS, ACT_PICK_APPLY, ACT_PICK_CANCEL, ACT_PICK_ARGS,
     ACT_SCREENS, ACT_FLOW, ACT_PIN, ACT_STOP, ACT_GUIDED_FILE, ACT_SUGGEST0, ACT_SUGGEST1, ACT_SUGGEST2
 } Action;
@@ -1161,9 +1161,12 @@ static void render(void)
     if (app.screen == SCR_SEARCH) rebuild_search();
 
     int left = frame_left(), width = frame_width();
-    int quit_x = left + width - 10;
+    int result_screen = !app.running && (app.screen == SCR_RUN || app.screen == SCR_FLOW) && run_matches_analysis();
+    int action_width = result_screen ? 12 : 10;
+    int quit_x = left + width - action_width;
     int menu_x = quit_x - TOOL_WIDTH - 1;
-    draw_button(0, quit_x, "종료", ACT_QUIT, 0, 10);
+    draw_button(0, quit_x, result_screen ? "다시 찾기" : "종료",
+                result_screen ? ACT_NEW_SEARCH : ACT_QUIT, 0, action_width);
     if (app.show_screens) {
         int tab_width = (quit_x - left) / SCR_COUNT - 1;
         if (tab_width > 18) tab_width = 18;
@@ -1481,6 +1484,65 @@ static int scroll_key(int *scroll, int is_fn, wint_t ch);
 
 static int handle_paste_key(int is_fn, wint_t ch);
 
+/* A quit request owns input until explicitly confirmed. Enter resumes the current screen. */
+static void draw_quit_prompt(void)
+{
+    render();
+    curs_set(0);
+    nhits = 0;
+    int compact = COLS < 44 || LINES < 9;
+    int y = compact ? 0 : (LINES - 7) / 2;
+    int x = compact ? 0 : (COLS - 42) / 2;
+    attrset(A_NORMAL);
+    if (compact) {
+        erase();
+        put_clipped(0, 0, "종료? y: 종료 / Enter: 계속", COLS);
+    } else {
+        for (int i = 0; i < 7; i++) mvhline(y + i, x, ' ', 42);
+        mvhline_set(y, x, WACS_HLINE, 42);
+        mvhline_set(y + 6, x, WACS_HLINE, 42);
+        attrset(A_BOLD);
+        put_clipped(y + 1, x + 3, "프로그램을 종료할까요?", 36);
+        attrset(A_NORMAL);
+        draw_button(y + 3, x + 3, "계속 사용", ACT_CANCEL, 1, 16);
+        draw_button(y + 3, x + 22, "종료 (y)", ACT_CONFIRM, 0, 16);
+    }
+    refresh();
+}
+
+static void request_quit(void)
+{
+    int pasted = 0;
+    draw_quit_prompt();
+    while (!g_term_signal) {
+        wint_t key;
+        int kind = get_wch(&key);
+        if (kind == KEY_CODE_YES && key == KEY_RESIZE) {
+            draw_quit_prompt();
+            continue;
+        }
+        if (kind == KEY_CODE_YES && key == KEY_PASTE_BEGIN) pasted = 1;
+        if (kind == KEY_CODE_YES && key == KEY_PASTE_END) pasted = 0;
+        if (pasted) continue;
+        if (kind == OK) {
+            if (key == 'y' || key == 'Y') { app.quit = 1; return; }
+            if (key == '\r' || key == '\n' || key == KEY_ESC || key == 'n' || key == 'N') return;
+        }
+        if (kind == KEY_CODE_YES && key == KEY_ENTER) return;
+        if (kind == KEY_CODE_YES && key == KEY_MOUSE) {
+            MEVENT ev;
+            if (getmouse(&ev) != OK || !(ev.bstate & BUTTON1_CLICKED)) continue;
+            for (int i = 0; i < nhits; i++) {
+                Hit h = hits[i];
+                if (ev.x >= h.x && ev.x < h.x + h.width && ev.y >= h.y && ev.y < h.y + h.height) {
+                    app.quit = h.action == ACT_CONFIRM;
+                    return;
+                }
+            }
+        }
+    }
+}
+
 static int confirm_dialog(void)
 {
     Doc d;
@@ -1508,8 +1570,9 @@ static int confirm_dialog(void)
          * destructive confirmation, and make its advertised quit keys global. */
         if (LINES < MIN_ROWS || COLS < MIN_COLS) {
             if (r == OK && (ch == 'q' || ch == 'Q' || ch == KEY_CTRL_C)) {
-                app.quit = 1;
-                break;
+                request_quit();
+                if (app.quit) break;
+                continue;
             }
             if (r == OK && (ch == 'n' || ch == 'N' || ch == KEY_ESC))
                 break;
@@ -1548,8 +1611,8 @@ static int confirm_dialog(void)
         if (r == OK && (ch == 'n' || ch == 'N' || ch == KEY_ESC || ch == 'q'))
             break;
         if (r == OK && ch == KEY_CTRL_C) {
-            app.quit = 1;
-            break;
+            request_quit();
+            if (app.quit) break;
         }
     }
 done:
@@ -1945,7 +2008,14 @@ static void handle_mouse(void)
             }
             break;
         case ACT_HELP: app.show_help = 1; app.help_scroll = 0; break;
-        case ACT_QUIT: app.quit = 1; break;
+        case ACT_NEW_SEARCH:
+            go_screen(SCR_SEARCH);
+            edit_clear(&app.query);
+            refresh_suggestions();
+            app.editing[SCR_SEARCH] = 1;
+            set_msg(ST_NORMAL, "%s", "");
+            break;
+        case ACT_QUIT: request_quit(); break;
         default: break;
         }
         return;
@@ -1985,7 +2055,7 @@ static int handle_paste_key(int is_fn, wint_t ch)
         return 1;
     }
     if (!paste_active) return is_fn && ch == KEY_PASTE_END;
-    if (!is_fn && ch == KEY_CTRL_C) { app.quit = 1; paste_active = 0; return 1; }
+    if (!is_fn && ch == KEY_CTRL_C) { paste_active = 0; return 0; }
     if (is_fn && ch == KEY_RESIZE) return 1;
     if (!(is_fn && ch == KEY_PASTE_END)) {
         if (is_fn || !iswprint(ch) || paste_length >= MAX_INPUT_BYTES) paste_invalid = 1;
@@ -2019,7 +2089,7 @@ static void handle_key(int is_fn, wint_t ch)
 {
     if (handle_paste_key(is_fn, ch)) return;
     if (!is_fn && ch == KEY_CTRL_C) {
-        app.quit = 1;
+        request_quit();
         return;
     }
     if (is_fn && ch == KEY_MOUSE) {
@@ -2030,7 +2100,7 @@ static void handle_key(int is_fn, wint_t ch)
         return; /* 다음 render()에서 새 크기로 그린다 */
     if (LINES < MIN_ROWS || COLS < MIN_COLS) {
         if (!is_fn && (ch == 'q' || ch == 'Q'))
-            app.quit = 1;
+            request_quit();
         return;
     }
 
@@ -2113,7 +2183,7 @@ static void handle_key(int is_fn, wint_t ch)
     /* ---- 입력 중이 아닐 때: 공통 단축키 ---- */
     if (!is_fn) {
         switch (ch) {
-        case 'q': case 'Q': app.quit = 1; return;
+        case 'q': case 'Q': request_quit(); return;
         case '1': go_screen(SCR_SEARCH); return;
         case '2': go_screen(SCR_DETAIL); return;
         case '3': go_screen(SCR_RUN); return;
@@ -2283,9 +2353,9 @@ static void handle_key(int is_fn, wint_t ch)
 int ui_main(const CommandDB *db, const AllowList *al, int timeout_sec)
 {
     memset(&app, 0, sizeof app);
-    tutorial_init();
-    if (tutorial_dir[0]) pins_load(&app.pins, app.db, tutorial_dir);
     app.db = db;
+    tutorial_init();
+    if (tutorial_dir[0]) pins_load(&app.pins, db, tutorial_dir);
     app.al = al;
     app.timeout_sec = timeout_sec;
     if (!getcwd(app.cwd, sizeof app.cwd))

@@ -102,7 +102,7 @@ def run():
             t.click('[ 닫기 ]')
             print('PASS popup paging in tall terminal and 80x24 close')
             t.click('[ 종료 ]')
-            t.wait_exit()
+            t.confirm_exit()
         finally:
             t.close()
 

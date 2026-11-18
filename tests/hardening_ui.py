@@ -79,7 +79,7 @@ for name in sys.argv[1:] or cases:
  with tempfile.TemporaryDirectory(prefix='esr-regression-') as work:
   w=pathlib.Path(work);(w/'input.txt').write_text('a\nb\nc\n');t=Terminal(work,80 if name=='f06' else 100,24 if name=='f06' else 30)
   try:
-   cases[name](t,w);t.send('\x03');t.wait_exit();print('PASS',name,flush=True)
+   cases[name](t,w);t.send('\x03');t.confirm_exit();print('PASS',name,flush=True)
   except AssertionError as err:
    failed+=1;print('FAIL',name,str(err).splitlines()[0],flush=True)
    (OUT/(name+'-failed.txt')).write_text(t.text())

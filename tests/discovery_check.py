@@ -23,7 +23,7 @@ def catalog():
             t.click('목록으로'); t.expect('ls  |'); t.click('ls  |')
             t.expect('명령어 ls')
             assert '[실행 결과]' not in t.text()
-            t.click('[ 종료 ]');t.wait_exit()
+            t.click('[ 종료 ]');t.confirm_exit()
             print('PASS catalog selects command without execution')
         finally:t.close()
 
@@ -56,7 +56,7 @@ def options():
             t.click('[ 실행하기 ]');t.expect('실행할까요?')
             t.click('[ 취소 ]')
             assert not pathlib.Path(work,'copy.txt').exists()
-            t.click('[ 종료 ]');t.wait_exit()
+            t.click('[ 종료 ]');t.confirm_exit()
             print('PASS options flags/values/operands and existing file confirmation')
         finally:t.close()
 
@@ -85,7 +85,7 @@ def keyboard():
             t.snapshot('options-head-80x24')
             t.tmux('send-keys','-t',t.name,'F10');t.expect('명령> head -n 3 fruits.txt')
             assert '[실행 결과]' not in t.text()
-            t.click('[ 종료 ]');t.wait_exit()
+            t.click('[ 종료 ]');t.confirm_exit()
             print('PASS 80x24 keyboard, scrolling, validation, cancel and no auto-execution')
         finally:t.close()
 
