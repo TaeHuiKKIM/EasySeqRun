@@ -889,12 +889,12 @@ void view_tui_home(Doc *d)
 static void tui_search_item(Doc *d, int id, const char *name, const char *cmd,
                             const char *rel, const char *summary, int selected)
 {
-    doc_add_ind(d, ST_NORMAL, 2, "%s", summary);
+    doc_add(d, ST_NORMAL, "%s", summary);
     doc_mark_last_selectable(d, id);
-    doc_add_ind(d, ST_DIM, 4, "%s | %s", name, rel);
+    doc_add_ind(d, ST_DIM, 2, "%s | %s", name, rel);
     doc_mark_last_selectable(d, id);
     if (id == selected) {
-        doc_add_ind(d, ST_CODE, 4, "%s", cmd);
+        doc_add_ind(d, ST_CODE, 2, "%s", cmd);
         doc_mark_last_selectable(d, id);
     }
     doc_blank(d);
@@ -906,6 +906,7 @@ int view_tui_search(Doc *d, const CommandDB *db, const SearchOutput *so,
     doc_clear(d);
     int n = 0;
     doc_add(d, ST_TITLE, "검색 결과: %s", query);
+    doc_blank(d);
     for (int i = 0; i < so->nmatch && n < MAX_SEARCH_ITEMS; i++) {
         const SearchMatch *m = &so->matches[i];
         tui_search_item(d, n, db->cmds[m->cmd_index].name, m->cmdline,
@@ -932,30 +933,30 @@ void view_tui_command(Doc *d, const CommandDB *db, int cmd_index, const AllowLis
     const CommandInfo *c = &db->cmds[cmd_index];
     doc_clear(d);
     doc_add(d, ST_TITLE, "명령어 %s", c->name);
-    doc_add_ind(d, ST_NORMAL, 2, "%s", c->summary);
+    doc_add(d, ST_NORMAL, "%s", c->summary);
     doc_blank(d);
     doc_add(d, ST_LABEL, "사용법");
-    doc_add_ind(d, ST_CODE, 2, "%s", c->usage);
+    doc_add(d, ST_CODE, "%s", c->usage);
     const AllowEntry *e;
     const char *why;
     PolicyVerdict pv = policy_check(al, c->name, &e, &why);
-    doc_add_ind(d, pv == POL_ALLOWED ? ST_OK : ST_BAD, 2, "실행 허용: %s",
+    doc_add(d, pv == POL_ALLOWED ? ST_OK : ST_BAD, "실행 허용: %s",
                 pv == POL_ALLOWED ? (e->kind == RUN_CONFIRM ? "파일 변경 전 확인 필요" : "가능") : why);
     if (c->has_example) {
         const ExampleInfo *x = &c->ex;
         doc_blank(d);
         doc_add(d, ST_STATIC, "[고정 예시] 이렇게 사용해 보세요");
-        doc_add_ind(d, ST_CODE, 2, "%s", x->cmd);
+        doc_add(d, ST_CODE, "%s", x->cmd);
 
         if (x->file) {
-            doc_add_ind(d, ST_LABEL, 2, "입력 파일: %s", x->file);
+            doc_add(d, ST_LABEL, "입력 파일: %s", x->file);
             for (int i = 0; i < x->nin; i++)
-                doc_add_ind(d, ST_CODE, 4, "%s", x->in[i]);
+                doc_add_ind(d, ST_CODE, 2, "%s", x->in[i]);
         }
-        doc_add_ind(d, ST_LABEL, 2, "예상 출력");
-        if (x->no_output) doc_add_ind(d, ST_DIM, 4, "(출력 없음)");
+        doc_add(d, ST_LABEL, "예상 출력");
+        if (x->no_output) doc_add_ind(d, ST_DIM, 2, "(출력 없음)");
         for (int i = 0; i < x->nout; i++)
-            doc_add_ind(d, ST_CODE, 4, "%s", x->out[i]);
+            doc_add_ind(d, ST_CODE, 2, "%s", x->out[i]);
     }
     doc_blank(d);
 
@@ -964,9 +965,6 @@ void view_tui_command(Doc *d, const CommandDB *db, int cmd_index, const AllowLis
 void view_tui_analysis(Doc *d, const Analysis *a)
 {
     doc_clear(d);
-    doc_add(d, ST_TITLE, "실행할 명령");
-    doc_add_ind(d, ST_CODE, 2, "%s", a->input);
-    doc_blank(d);
     if (a->fatal) doc_add(d, ST_BAD, "%s", a->fatal_msg);
     if (a->can_run) {
         doc_add(d, a->needs_confirm ? ST_WARN : ST_OK, "%s",
@@ -983,8 +981,8 @@ void view_tui_analysis(Doc *d, const Analysis *a)
     doc_add(d, ST_LABEL, "명령을 나누어 보면");
     for (int i = 0; i < a->nparts; i++) {
         const ExplainPart *p = &a->parts[i];
-        doc_add_ind(d, ST_CODE, 2, "%s  [%s]", p->text, p->kind_label);
-        doc_add_ind(d, status_style(p->status), 4, "%s%s", status_word(p->status), p->meaning);
+        doc_add(d, ST_CODE, "%s  [%s]", p->text, p->kind_label);
+        doc_add_ind(d, status_style(p->status), 2, "%s%s", status_word(p->status), p->meaning);
         doc_blank(d);
     }
     if (a->parts_truncated) doc_add(d, ST_DIM, "일부 설명을 생략했습니다.");
@@ -1061,10 +1059,16 @@ void view_tui_result(Doc *d, const CommandDB *db, const Analysis *a,
                 i++;
                 continue;
             }
-            doc_copy_line(d, line);
+            /* Remove only the presentation indent, preserving spaces printed by the command. */
+            DocLine compact = *line;
+            int remove = compact.cont_indent >= 6 ? 4 : compact.cont_indent;
+            if (remove > 0 && strspn(compact.text, " ") >= (size_t)remove) {
+                compact.text += remove;
+                compact.cont_indent -= remove;
+            }
+            doc_copy_line(d, &compact);
         }
     }
-    doc_add(d, ST_DIM, "종료 상태와 실행 기록은 자세히 읽기에서 확인하세요.");
     doc_free(&full);
 }
 
@@ -1074,7 +1078,6 @@ void view_tui_result(Doc *d, const CommandDB *db, const Analysis *a,
  * 렌더링은 파일을 열지 않는다. 실행 뒤 원본이 바뀌어도 기록은 그대로다.
  */
 #define FLOW_TEXT (MAX_INPUT_BYTES + 64)
-#define FLOW_INDENT 2
 
 typedef struct {
     char text[FLOW_TEXT];
@@ -1205,7 +1208,7 @@ static void flow_bad_redirs(Doc *d, const Analysis *a)
 }
 
 
-static int flow_run_ok(const Analysis *a, const RunResult *r)
+int view_run_ok(const Analysis *a, const RunResult *r)
 {
     if (!r || r->setup_failed || r->timed_out || r->cancelled ||
         r->ncmds != a->plan.ncmds)
@@ -1237,7 +1240,7 @@ static size_t flow_nodes(FlowNode *nodes, const Analysis *a, const RunResult *r)
     if (a->has_out_redir) {
         copy_str(nodes[n].text, FLOW_TEXT, a->out_target);
         nodes[n].link = a->out_append ? ">>" : ">";
-    } else if (flow_line_count_file(a) && flow_run_ok(a, r) && flow_parse_count(r, &count)) {
+    } else if (flow_line_count_file(a) && view_run_ok(a, r) && flow_parse_count(r, &count)) {
         snprintf(nodes[n].text, FLOW_TEXT, "%llu줄", count);
     } else {
         copy_str(nodes[n].text, FLOW_TEXT, "화면");
@@ -1294,10 +1297,10 @@ static void flow_draw_nodes(Doc *d, FlowNode *nodes, size_t n, int width)
         boxes[i] = display_width(nodes[i].text) + 4;
         int label = nodes[i].link ? display_width(nodes[i].link) : 0;
         if (i > 0)
-            gaps[i] = label > 2 ? label + 2 : 4;
+            gaps[i] = label > 2 ? label + 2 : 6;
         total += boxes[i] + gaps[i];
     }
-    if (total + FLOW_INDENT <= width) {
+    if (total <= width) {
         FlowRow row = {0};
         for (size_t i = 0; i < n; i++) {
             if (i > 0) {
@@ -1310,35 +1313,39 @@ static void flow_draw_nodes(Doc *d, FlowNode *nodes, size_t n, int width)
             if (i + 1 < n)
                 flow_repeat(&row, " ", boxes[i]);
         }
-        doc_add_ind(d, ST_DIM, FLOW_INDENT, "%s", row.text);
+        if (strspn(row.text, " ") != row.len) doc_add(d, ST_DIM, "%s", row.text);
         for (int line = 0; line < 3; line++) {
             row = (FlowRow){0};
             for (size_t i = 0; i < n; i++) {
                 if (i > 0) {
-                    flow_repeat(&row, line == 1 ? flow_glyph("─", "-") : " ", gaps[i] - 1);
+                    flow_put(&row, " ");
+                    flow_repeat(&row, line == 1 ? flow_glyph("─", "-") : " ", gaps[i] - 3);
                     flow_put(&row, line == 1 ? flow_glyph("▶", ">") : " ");
+                    flow_put(&row, " ");
                 }
                 flow_box_row(&row, nodes[i].text, boxes[i], line);
             }
-            doc_add_ind(d, ST_CODE, FLOW_INDENT, "%s", row.text);
+            doc_add(d, ST_CODE, "%s", row.text);
         }
         return;
     }
 
     /* 긴 명령 또는 파일 이름에서도 화살표와 테두리를 한 줄 안에 둔다. */
-    int inner = width - FLOW_INDENT - 4;
+    int inner = width - 4;
     if (inner < 4) inner = 4;
     for (size_t i = 0; i < n; i++) {
         if (i > 0) {
             const char *label = nodes[i].link ? nodes[i].link : "";
-            doc_add_ind(d, ST_DIM, FLOW_INDENT + 2, "%s %s", flow_glyph("▼", "v"), label);
+            doc_blank(d);
+            doc_add_ind(d, ST_DIM, 2, "%s %s", flow_glyph("▼", "v"), label);
+            doc_blank(d);
         }
         fit_width(nodes[i].text, sizeof nodes[i].text, inner);
         int box_width = display_width(nodes[i].text) + 4;
         for (int line = 0; line < 3; line++) {
             FlowRow row = {0};
             flow_box_row(&row, nodes[i].text, box_width, line);
-            doc_add_ind(d, ST_CODE, FLOW_INDENT, "%s", row.text);
+            doc_add(d, ST_CODE, "%s", row.text);
         }
     }
 }
@@ -1355,7 +1362,7 @@ static void flow_result(Doc *d, const Analysis *a, const RunResult *r)
         doc_add(d, ST_WARN, "시간 초과로 중단했습니다.");
     else if (r->setup_failed)
         doc_add(d, ST_BAD, "실행 준비 실패: %s", r->setup_error);
-    else if (!flow_run_ok(a, r))
+    else if (!view_run_ok(a, r))
         doc_add(d, ST_BAD, "실행에 실패했습니다. 실행 화면에서 오류를 확인하세요.");
     else if (a->has_out_redir)
         doc_add(d, ST_OK, "파일에 저장했습니다.");
@@ -1442,13 +1449,13 @@ void view_tui_help(Doc *d, const CommandDB *db)
     doc_add(d, ST_LABEL, "마우스");
     doc_add_bullet(d, ST_NORMAL, 2, "탭 클릭: 화면 이동 / 입력창 클릭: 입력 재개");
     doc_add_bullet(d, ST_NORMAL, 2, "검색 결과 클릭: 선택 / 더블클릭: 설명 읽기");
-    doc_add_bullet(d, ST_NORMAL, 2, "명령 목록: 전체 명령 보기 / 옵션 선택: 체크 후 값과 인자 수정");
+    doc_add_bullet(d, ST_NORMAL, 2, "전체 명령 보기: 전체 명령 보기 / 옵션 선택: 체크 후 값과 인자 수정");
     doc_add_bullet(d, ST_NORMAL, 2, "휠: 본문 스크롤 / 파일 변경은 확인 창에서 결정");
     doc_blank(d);
     doc_add(d, ST_LABEL, "키보드");
     doc_add_bullet(d, ST_NORMAL, 2, "Tab: 다음 화면 / Esc: 입력 끝 또는 찾기로");
     doc_add_bullet(d, ST_NORMAL, 2, "Enter: 검색, 명령 확인, 실행 / r: 명령 가져오기");
-    doc_add_bullet(d, ST_NORMAL, 2, "F2: 명령 목록 / 설명에서 F3: 옵션 선택");
+    doc_add_bullet(d, ST_NORMAL, 2, "F2: 전체 명령 보기 / 설명에서 F3: 옵션 선택");
     doc_add_bullet(d, ST_NORMAL, 2, "옵션 창: Space 선택, v 값 수정, Tab 인자 수정, F10 명령 확인");
     doc_add_bullet(d, ST_NORMAL, 2, "방향키: 선택 또는 스크롤 / PgUp, PgDn: 한 페이지 이동");
     doc_add_bullet(d, ST_NORMAL, 2, "o: 자세히 읽기 / d: 연결 원리 상세 / n, p: 다른 명령 설명");

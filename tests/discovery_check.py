@@ -12,14 +12,15 @@ def catalog():
     with tempfile.TemporaryDirectory(prefix='esr-catalog-') as work:
         t=Terminal(work)
         try:
-            t.click('[ 명령 목록 ]')
-            t.expect('명령 목록')
+            t.click('[ 전체 명령 보기 ]')
+            t.expect('전체 명령 보기')
             t.expect('ls  |')
             t.snapshot('catalog-100x30')
             t.click('3 구성/실행')
             t.expect('ls  |')  # background tabs stay blocked
             t.click('ls  |')
-            t.click('[ 설명 읽기 ]')
+            t.expect('명령어 ls')
+            t.click('목록으로'); t.expect('ls  |'); t.click('ls  |')
             t.expect('명령어 ls')
             assert '[실행 결과]' not in t.text()
             t.click('[ 종료 ]');t.wait_exit()
@@ -63,7 +64,7 @@ def keyboard():
     with tempfile.TemporaryDirectory(prefix='esr-discovery-keys-') as work:
         t=Terminal(work,80,24)
         try:
-            t.tmux('send-keys','-t',t.name,'F2');t.expect('명령 목록')
+            t.tmux('send-keys','-t',t.name,'F2');t.expect('전체 명령 보기')
             t.send('\x1bOF');t.expect('touch  |')
             t.snapshot('catalog-80x24')
             t.send('\x1bOH');t.expect('ls  |')

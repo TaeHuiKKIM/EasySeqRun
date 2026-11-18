@@ -25,6 +25,7 @@ typedef struct {
 void view_tui_home(Doc *d);
 /* 연결 원리: width는 본문 폭(칸). 넓으면 두 명령을 나란히, 좁으면 세로로 그린다.
  * r은 같은 명령의 실행 기록만 넘긴다 (없으면 NULL). */
+int view_run_ok(const Analysis *a, const RunResult *r);
 void view_tui_flow(Doc *d, const Analysis *a, const RunResult *r, int width);
 void view_tui_flow_detail(Doc *d, const Analysis *a, const RunResult *r, int width);
 void view_tui_help(Doc *d, const CommandDB *db);

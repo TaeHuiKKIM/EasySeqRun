@@ -26,3 +26,9 @@
 [2026-11-16 터미널 디자인 검증](2026-11-16-terminal-design/README.md) — 최종 회귀, 중간 실패, 실제 화면과 소스 해시
 
 - [실시간 검색과 연결 화면](2026-11-18-live-workflow/README.md)
+
+- [화면 여백과 버튼 배치](2026-11-18-layout/README.md)
+
+- [조작 버튼과 화면 정렬](2026-11-18-boxes/README.md)
+
+- [검색 후보와 결과 복원](2026-11-18-search-return/README.md)

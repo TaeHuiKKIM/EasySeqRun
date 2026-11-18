@@ -6,7 +6,7 @@ from mouse_check import Terminal
 
 def prepare(t, state):
     if state == 'help': t.open_help()
-    if state == 'catalog': t.click('[ 명령 목록 ]')
+    if state == 'catalog': t.click('[ 전체 명령 보기 ]')
     if state == 'options':
         t.send('head\r'); t.click('[ 설명 읽기 ]'); t.click('[ 옵션 선택 ]')
     if state == 'confirm':

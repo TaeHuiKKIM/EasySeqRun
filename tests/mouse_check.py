@@ -55,18 +55,21 @@ class Terminal:
         # Numbered destinations are available from the optional navigation menu.
         if text in {'1 찾기', '2 설명', '3 구성/실행', '4 연결 원리'}:
             row = self.text().splitlines()[1]
+            if '│ × │' in self.text() or ' 도움말 ─' in self.text():
+                self.mouse(2, 0)  # Outside the modal, where a header click must have no effect.
+                return
             if text not in row:
                 x, y = self.locate('화면 이동')
                 self.mouse(x, y)
                 row = self.text().splitlines()[1]
             if text not in row:
-                assert '[x]' in self.text(), 'Navigation must open unless blocked by a modal'
+                assert '×' in self.text(), 'Navigation must open unless blocked by a modal'
                 return
             self.mouse(width(row[:row.index(text)]), 1, double=double)
             return
         if text == '[ 종료 ]':
-            row = self.text().splitlines()[0]
-            self.mouse(width(row[:row.index('종료')]), 0, double=double)
+            row = self.text().splitlines()[1]
+            self.mouse(width(row[:row.index('종료')]), 1, double=double)
             return
         if text.startswith('[ ') and text.endswith(' ]'):
             # Real framed action labels have no decorative brackets.
@@ -90,7 +93,7 @@ class Terminal:
     def open_help(self):
         self.send('\x1b')
         self.send('?')
-        self.expect('[x]')
+        self.expect(' 도움말 ─')
     def snapshot(self, name):
         dest = ROOT / 'tests' / 'out' / 'mouse'
         dest.mkdir(parents=True, exist_ok=True)
@@ -132,7 +135,7 @@ def run():
             t.expect('실행을 마쳤습니다')
             t.snapshot('run-100x30')
             t.click('4 연결 원리')
-            t.click('[ 자세히 읽기 ]')
+            t.click('[ 프로세스 정보 보기 ]')
             t.expect('자식 1: cat input.txt')
             t.expect('execvp()')
             t.send('\x1bOF')
@@ -141,7 +144,7 @@ def run():
             flow_txt = t.text()
             for internal_term in ('결과 수집 통로', '오류 통로', 'exec 보고 통로', 'runner.c', '[일반 원리]'):
                 assert internal_term not in flow_txt, f'Internal detail leaked: {internal_term}'
-            t.click('[ 간단히 보기 ]')
+            t.click('[ 그림만 보기 ]')
             t.expect('데이터 흐름')
             t.expect('3줄')
             assert 'execvp()' not in t.text(), 'Simple view must hide fork/exec details'
@@ -167,7 +170,7 @@ def run():
             t.click('cp |', double=True)
             t.expect('명령어 cp')
             t.snapshot('detail-brief-100x30')
-            t.click('[ 이 명령 사용 ]')
+            t.click('[ 실행 준비 ]')
             t.expect('명령> cp -v fruits.txt backup.txt')
             print('PASS wrapped search selection and double click')
             # Replace example with a fixture that exists; preserve confirm path.
@@ -182,7 +185,7 @@ def run():
             t.expect('실행을 취소했습니다')
             assert not pathlib.Path(work, 'copy.txt').exists()
             t.click('[ 실행하기 ]')
-            t.click('[ 실행하기 ]')
+            t.click('[ 파일 변경 실행 ]')
             t.expect('실행을 마쳤습니다')
             assert pathlib.Path(work, 'copy.txt').read_text() == 'apple\nbanana\ncarrot\n'
             print('PASS modal blocks background; cancel and confirm preserve files')
