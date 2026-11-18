@@ -57,6 +57,31 @@ def focus():
             print('PASS typed/pasted option value returns into view after scrolling')
         finally: t.close()
 
+def example_sections():
+    with tempfile.TemporaryDirectory(prefix='esr-cp-example-') as work:
+        t = Terminal(work, 100, 40)
+        try:
+            t.send('복사\r'); t.click('[ 설명 읽기 ]')
+            rows = t.text().splitlines()
+            for heading in ('입력 파일: fruits.txt', '예상 출력'):
+                _, y = t.locate(heading)
+                assert not rows[y - 1].strip() and rows[y + 1].strip(), heading
+            print('PASS cp example separates input and expected output with blank lines')
+        finally: t.close()
+
+def result_keys():
+    with tempfile.TemporaryDirectory(prefix='esr-result-keys-') as work:
+        t = Terminal(work, 80, 24)
+        try:
+            t.click('3 구성/실행'); t.click('명령>'); t.send('\x15pwd\r')
+            t.send('\r'); t.expect('[실행 결과]')
+            t.send('\r'); t.expect('프로세스 정보 보기')
+            t.click('3 구성/실행'); t.click('명령>'); t.send('\x15cat missing.txt\r')
+            t.send('\r'); t.expect('명령 고치기')
+            t.send('\r'); t.send('\x15pwd\r'); t.expect('실행하기')
+            print('PASS Enter opens the diagram on success and edits the command after failure')
+        finally: t.close()
+
 def journey(cols, rows):
     with tempfile.TemporaryDirectory(prefix='esr-design-') as work:
         pathlib.Path(work, 'input.txt').write_text('FIRST\nSECOND\nTHIRD\n')
@@ -65,14 +90,20 @@ def journey(cols, rows):
             assert t.locate('종료')[1] == 1, 'Exit must stay in header'
             t.send('head\r')
             if cols >= 120: t.expect('선택한 명령')
-            t.click('[ 설명 읽기 ]'); t.click('[ 옵션 선택 ]')
+            t.click('[ 설명 읽기 ]')
+            assert t.locate('설명 펼치기')[1] == t.locate('옵션 선택')[1]
+            t.click('설명 펼치기'); t.expect('설명 접기')
+            t.click('설명 접기'); t.click('[ 옵션 선택 ]')
             t.click('값:'); t.send('\x152\r')
             t.click('파일/인자>'); t.send('\x15input.txt\r')
             t.click('[ 명령 확인 ]'); t.expect('명령> head -n 2 input.txt')
+            assert '실행 판정: 가능' not in t.text()
             t.click('[ 실행하기 ]'); t.expect('FIRST'); t.expect('SECOND')
             assert 'THIRD' not in t.text()
+            assert 0 < t.locate('FIRST')[1] - t.locate('명령>')[1] <= 5
+            assert t.locate('실행 기록 펼치기')[1] + 2 == t.locate('FIRST')[1]
             assert '종료 코드' not in t.text(), 'Detailed status should be collapsed'
-            t.click('[ 자세히 읽기 ]'); t.expect('종료 코드 0 (성공)')
+            t.click('실행 기록 펼치기'); t.expect('종료 코드 0 (성공)')
             t.resize(60, 15); t.expect('터미널이 작습니다')
             t.resize(cols, rows); t.expect('종료 코드 0 (성공)')
             t.click('[ 종료 ]'); t.wait_exit()
@@ -82,5 +113,5 @@ def journey(cols, rows):
 if __name__ == '__main__':
     if sys.argv[1:] == ['focus']: focus()
     else:
-        tool_edges(); resize_and_focus(); focus()
+        tool_edges(); resize_and_focus(); focus(); example_sections(); result_keys()
         for size in [(80,24), (100,30), (140,40)]: journey(*size)

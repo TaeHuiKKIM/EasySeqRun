@@ -66,9 +66,9 @@ check "T2 한글 검색어 입력과 결과" "cp -v fruits.txt backup.txt" "함�
 keys Down
 check "T3 아래 키로 선택 이동 -> 미리 보기 mv" "mv -v memo.txt memo_old.txt"
 keys Up; keys Enter
-check "T4 Enter -> 설명 화면" "명령어 cp" "[고정 예시]" "실행 허용"
+check "T4 Enter -> 설명 화면" "명령어 cp" "[고정 예시]" "파일 변경 전 확인 필요"
 keys r
-check "T5 r -> 예시 명령을 구성/실행 입력창으로" "명령> cp -v fruits.txt backup.txt" "실행 판정: 가능 (실행 전 확인 필요)"
+check "T5 r -> 예시 명령을 구성/실행 입력창으로" "명령> cp -v fruits.txt backup.txt" "파일 변경 전 확인"
 keys Enter
 check "T6 파일을 바꾸는 명령은 확인 창" "실행할까요?" "[y] 실행"
 keys n
@@ -76,7 +76,7 @@ check "T6b n -> 취소" "실행을 취소했습니다"
 [ ! -e "$WORK/backup.txt" ] && pass "T6c 취소 후 backup.txt 가 생기지 않음" || fail "T6c"
 
 keys e; keys C-u; text "cat input.txt | wc -l"; keys Enter
-check "T7 분석: 실행 가능" "실행 판정: 가능" "파이프"
+check "T7 분석: 실행 가능" "실행하기" "파이프"
 keys Enter
 check "T8 실행: 결과와 종료 상태" "[실행 결과]" "실행을 마쳤습니다"
 keys o; keys Home
@@ -86,7 +86,7 @@ check "T8c 출력 6" "      6"
 
 PID=$(esr_pid)
 FD1=$(fd_count "$PID")
-for _ in 1 2 3 4 5; do keys Enter; done
+for _ in 1 2 3 4 5; do keys x; done
 sleep 0.5
 FD2=$(fd_count "$PID")
 CH=$(ps -o pid= --ppid "$PID" | wc -l)
@@ -131,7 +131,7 @@ check "T13b 긴 출력: 잘림 안내" "[출력 일부만 표시]"
 # 기획안 테스트: 기존 파일이 있을 때 확인 창이 뜨고, 취소하면 파일이 그대로인지
 cp "$WORK/memo.txt" "$WORK/memo.orig"
 keys e; keys C-u; text "sort fruits.txt > memo.txt"; keys Enter
-check "T20 > 분석: 실행 가능, 확인 필요" "실행 판정: 가능 (실행 전 확인 필요)"
+check "T20 > 분석: 실행 가능, 확인 필요" "파일 변경 전 확인"
 keys Enter
 check "T20b 기존 파일이 있으면 확인 창에 현재 상태와 덮어쓰기 경고" "> memo.txt" "있음 (파일, 7바이트)" "기존 내용을 모두 지우고"
 keys n
@@ -184,7 +184,7 @@ tmux new-session -d -s "$S" -x 100 -y 30 \
     "cd '$WORK' && export LC_ALL=C.UTF-8; stty -g > busy_before; '$ROOT/esr' -t 3; echo \$? > busy_exit; stty -g > busy_after; sleep 60"
 wait_for "검색어>" || fail "T19 시작"
 keys Tab; keys Tab; text "seq 1 999999999 | wc -l"; keys Enter
-wait_for "실행 판정: 가능" || fail "T19 분석"
+wait_for "실행하기" || fail "T19 분석"
 PID=$(esr_pid)
 tmux send-keys -t "$S" Enter; sleep 1
 CH_RUNNING=$(ps -o pid= --ppid "$PID" | wc -l)

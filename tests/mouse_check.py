@@ -129,7 +129,7 @@ def run():
             print('PASS mouse tab navigation while editing')
             t.send('cat input.txt | wc -l')
             t.click('[ 명령 확인 ]')
-            t.expect('실행 판정: 가능')
+            t.expect('실행하기')
             t.click('[ 실행하기 ]')
             t.expect('[실행 결과]')
             t.expect('실행을 마쳤습니다')
@@ -190,7 +190,7 @@ def run():
             assert pathlib.Path(work, 'copy.txt').read_text() == 'apple\nbanana\ncarrot\n'
             print('PASS modal blocks background; cancel and confirm preserve files')
             t.click('2 설명')
-            t.click('[ 자세히 읽기 ]')
+            t.click('[ 설명 펼치기 ]')
             before = t.text()
             t.mouse(30, 15, button=65)
             assert before != t.text(), 'Wheel down did not scroll detail'

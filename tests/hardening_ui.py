@@ -6,7 +6,7 @@ OUT=ROOT/'tests/out/hardening';OUT.mkdir(parents=True,exist_ok=True)
 
 def key(t,k):t.tmux('send-keys','-t',t.name,k);t.drain()
 def analyze(t,cmd):
- t.click('3 구성/실행');t.click('명령>');t.send('\x15'+cmd+'\r');t.expect('실행 판정:')
+ t.click('3 구성/실행');t.click('명령>');t.send('\x15'+cmd+'\r');assert any(label in t.text() for label in ('실행하기','실행 판정: 불가','다시 입력'))
 def detail(t,name):
  t.click('1 찾기');t.click('검색어>');t.send('\x15'+name+'\r');t.click('[ 설명 읽기 ]')
 def pages(t):

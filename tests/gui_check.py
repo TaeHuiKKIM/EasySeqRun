@@ -40,7 +40,7 @@ def check_highlight(t):
     label_x = width(row[:row.rindex('설명 읽기')])
     left = label_x - (20 - width('설명 읽기')) // 2
     assert cells[left, label_y-1][1] == 209, 'Primary border and surface must be continuous'
-    assert cells[t.locate('EasySeqRun')[0] + 1, len(raw)-4][1] == 235, 'Secondary action needs a bounded neutral surface'
+    assert '전체 명령 보기' not in t.text().splitlines()[-4], 'Result footer should focus on opening the selection'
     assert warm, 'Primary action has no highlight'
     assert all(left <= x < left + 20 and label_y-1 <= y <= label_y+1 for x,y in warm), warm
 
@@ -74,7 +74,7 @@ def run():
             check_highlight(t)
             print('PASS primary color confined to button interior')
             t.click('[ 설명 읽기 ]')
-            t.click('[ 자세히 읽기 ]')
+            t.click('[ 설명 펼치기 ]')
             t.send('\x1bOF')  # xterm application-mode End, matching the PTY TERM
             t.expect('실제 한글 입력 전환')
             print('PASS usage guidance is inside expanded command explanation')

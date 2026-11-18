@@ -39,7 +39,7 @@
 #define KEY_CTRL_C 3
 #define KEY_CTRL_U 21
 #define INPUT_TIMEOUT_MS 250   /* 종료 시그널 확인 주기 */
-#define CONTENT_TOP (LINES >= 28 ? 7 : 6)
+#define CONTENT_TOP (app.screen == SCR_DETAIL ? 9 : app.screen == SCR_RUN ? 5 : LINES >= 28 ? 7 : 6)
 #define FOOTER_ROWS 5
 #define MIN_WRAP_TEXT 24       /* 접힌 줄에 남길 최소 글자 칸 */
 
@@ -311,6 +311,16 @@ static int draw_button(int y, int x, const char *label, Action action, int prima
     return x + width + 1;
 }
 
+/* Compact controls share their painted rectangle with mouse hit testing. */
+static void draw_inline_control(int y, int x, int width, const char *text, Action action)
+{
+    attrset(has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE);
+    mvhline(y, x, ' ', width);
+    put_clipped(y, x + (width - display_width(text)) / 2, text, width);
+    attrset(A_NORMAL);
+    hits[nhits++] = (Hit){x, y, width, 1, action};
+}
+
 /* Five stable slots: main action / back or edit / details / help / quit. */
 static void handle_key(int is_fn, wint_t ch);
 static void do_search(void);
@@ -341,8 +351,8 @@ static void toggle_pin(void)
 static void draw_actions(void)
 {
     int y = LINES - 5;
-    Action primary = ACT_SEARCH, secondary = ACT_BACK, more = ACT_DISABLED;
-    const char *label = "명령어 찾기", *back = "검색으로", *details = "자세히 읽기";
+    Action primary = ACT_SEARCH, secondary = ACT_BACK;
+    const char *label = "명령어 찾기", *back = "검색으로";
     char chosen_label[96];
     if (app.running) {
         draw_button(y, frame_left() + frame_width() - 20, "중지", ACT_STOP, 1, 20);
@@ -363,8 +373,7 @@ static void draw_actions(void)
         secondary = ACT_DISABLED;
         break;
     case SCR_DETAIL:
-        label = "실행 준비"; secondary = ACT_DISABLED; primary = ACT_EXAMPLE; more = ACT_MORE;
-        if (app.detail_more) details = "간단히 보기";
+        label = "실행 준비"; secondary = ACT_DISABLED; primary = ACT_EXAMPLE;
         break;
     case SCR_RUN: {
         char now[MAX_INPUT_BYTES * 4];
@@ -378,7 +387,6 @@ static void draw_actions(void)
         back = "수정"; secondary = ACT_EDIT;
         if (app.editing[SCR_RUN] || primary == ACT_EDIT) secondary = ACT_DISABLED;
         if (run_matches_analysis() && !analyze) {
-            more = ACT_MORE;
             if (view_run_ok(&app.an, &app.run)) {
                 label = "연결 원리"; primary = ACT_FLOW;
             } else {
@@ -386,7 +394,6 @@ static void draw_actions(void)
                 secondary = ACT_DISABLED;
             }
         }
-        if (app.result_more) details = "간단히 보기";
         break;
     }
     case SCR_FLOW:
@@ -395,23 +402,19 @@ static void draw_actions(void)
         break;
     default: break;
     }
-    if (app.screen == SCR_DETAIL && app.db->cmds[app.detail_index].nopts > 0) {
-        secondary = ACT_OPTIONS; back = "옵션 선택";
-    }
     int left = frame_left(), right = left + frame_width();
-    draw_button(y, right - 20, label, primary, 1, 20);
+    draw_button(y, right - 20, label, primary, primary != ACT_FLOW && primary != ACT_THEORY, 20);
     if (secondary != ACT_DISABLED)
         draw_button(y, left, back, secondary, 0, 14);
-    if (app.screen == SCR_SEARCH) draw_button(y, left, "전체 명령 보기", ACT_CATALOG, 0, 18);
-    else if (more != ACT_DISABLED) draw_button(y, left + 15, details, more, 0, 16);
+    if (app.screen == SCR_SEARCH && (!app.searched || !app.nitems)) draw_button(y, left, "전체 명령 보기", ACT_CATALOG, 0, 18);
+
 
     if (app.screen == SCR_RUN && run_matches_analysis() && !app.editing[SCR_RUN]) {
         draw_button(y, left + 32, "다시 실행", ACT_RUN, 0, 14);
         if (primary != ACT_FLOW) draw_button(y, left, "연결 원리", ACT_FLOW, 0, 14);
     }
     if (app.screen == SCR_DETAIL && app.detail_more) {
-        draw_button(y, left + 32, is_pinned(app.detail_index) ? "고정 해제" : "고정", ACT_PIN, 0, 13);
-        draw_button(y, left + 46, "안내", ACT_GUIDE, 0, 9);
+        draw_button(y, left, "사용 안내", ACT_GUIDE, 0, 12);
     }
 }
 
@@ -677,11 +680,14 @@ static void draw_region(const Doc *d, int *scroll, int selected, int left, int t
             break;
         const DocLine *dl = &d->lines[v[k].line];
         attr_t attr = style_attr(dl->style);
+        if (app.screen == SCR_DETAIL && !app.show_help && !app.overlay && !app.picker &&
+            (dl->style == ST_TITLE || dl->style == ST_LABEL || dl->style == ST_STATIC))
+            attr |= A_BOLD | A_UNDERLINE;
         int is_selected = selected >= 0 && dl->select_id == selected;
         if (is_selected)
             attr = has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE;
         int y = top + row;
-        if (dl->style == ST_TITLE || dl->style == ST_LABEL || is_selected) {
+        if (is_selected) {
             attron(attr);
             mvhline(y, left, ' ', width);
             attroff(attr);
@@ -953,15 +959,15 @@ static const char *key_help(void)
         return ed ? "[입력 중] Enter 검색  Esc 입력 끝  Tab 화면 이동  Ctrl+C 종료"
                   : "클릭 선택 / 더블클릭 설명  |  휠 스크롤  |  Enter 설명  r 가져오기  / 검색";
     case SCR_DETAIL:
-        return "휠 스크롤  |  Enter 가져오기  o 자세히  n/p 다른 명령  Esc 찾기로";
+        return "휠 스크롤  |  Enter 가져오기  o 설명 펼치기/접기  n/p 다른 명령  Esc 찾기로";
     case SCR_RUN:
         if (ed)
             return "[입력 중] Enter 분석  Esc 입력 끝  Ctrl+U 지우기  Tab 화면 이동";
         return (app.analyzed && app.an.can_run)
-                   ? "Enter 실행  e 고치기  4 연결 원리  위/아래 스크롤  ? 도움말  q 종료"
+                   ? "Enter 다음 단계  x 실행  e 고치기  4 연결 원리  위/아래 스크롤  ? 도움말  q 종료"
                    : "e 고치기  위/아래 스크롤  Esc 찾기로  ? 도움말  q 종료";
     case SCR_FLOW:
-        return "d 상세 보기  3 실행 결과로  위/아래 스크롤  Esc 찾기로  ? 도움말  q 종료";
+        return "Enter/d 상세 보기  3 실행 결과로  위/아래 스크롤  Esc 결과로  ? 도움말  q 종료";
     default:
         break;
     }
@@ -1108,11 +1114,7 @@ static void draw_tutorial(void)
     put_clipped(y, left + TEXT_INSET, hint, width - TOOL_WIDTH - 2 * TEXT_INSET);
     int x = left + width - TOOL_WIDTH;
     const char *skip = app.tutorial_step == 5 ? "닫기" : "건너뛰기";
-    attrset(has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE);
-    mvhline(y, x, ' ', TOOL_WIDTH);
-    put_clipped(y, x + (TOOL_WIDTH - display_width(skip)) / 2, skip, TOOL_WIDTH);
-    attrset(A_NORMAL);
-    hits[nhits++] = (Hit){x, y, TOOL_WIDTH, 1, ACT_GUIDE_CLOSE};
+    draw_inline_control(y, x, TOOL_WIDTH, skip, ACT_GUIDE_CLOSE);
 }
 
 static void draw_search_preview(void)
@@ -1223,14 +1225,29 @@ static void render(void)
     doc = &app.docs[app.screen];
     scroll = &app.scroll[app.screen];
     if (app.screen == SCR_SEARCH && app.searched && app.nitems > 0) selected = app.selected;
+    Doc body = *doc;
+    if (app.screen == SCR_DETAIL && body.n) {
+        const CommandInfo *cmd = &app.db->cmds[app.detail_index];
+        int tools_width = (cmd->nopts ? 15 : 0) + 17 + 13;
+        int title_width = width - tools_width - 2 * TEXT_INSET;
+        attrset(A_BOLD | A_UNDERLINE);
+        int used = put_clipped(6, left + TEXT_INSET, body.lines[0].text, title_width);
+        attrset(A_NORMAL);
+        int x = left + TEXT_INSET + used + 2;
+        if (cmd->nopts) x = draw_button(5, x, "옵션 선택", ACT_OPTIONS, 0, 14);
+        x = draw_button(5, x, app.detail_more ? "설명 접기" : "설명 펼치기", ACT_MORE, 0, 16);
+        draw_button(5, x, is_pinned(app.detail_index) ? "고정 해제" : "고정", ACT_PIN, 0, 12);
+        body.lines++;
+        body.n--;
+    }
     int first, last, total;
-    draw_region(doc, scroll, selected, left + TEXT_INSET, CONTENT_TOP, body_width(), content_height(),
+    draw_region(&body, scroll, selected, left + TEXT_INSET, CONTENT_TOP, body_width(), content_height(),
                 &first, &last, &total);
     draw_search_preview();
     draw_suggestions();
     if (app.screen == SCR_DETAIL && app.guided_prefix && !app.detail_more) {
-        draw_edit_region(CONTENT_TOP + 2, left, width, "파일> ", &app.guided_file, 0);
-        hits[nhits++] = (Hit){left, CONTENT_TOP + 2, width, 1, ACT_GUIDED_FILE};
+        draw_edit_region(CONTENT_TOP + 1, left, width, "파일> ", &app.guided_file, 0);
+        hits[nhits++] = (Hit){left, CONTENT_TOP + 1, width, 1, ACT_GUIDED_FILE};
     }
 
     /* 3줄: 상태 (실행 판정 + 스크롤 위치) */
@@ -1241,19 +1258,24 @@ static void render(void)
     char status[256];
     snprintf(status, sizeof status, " ");
     int st_style = ST_DIM;
+    int show_record = 0;
     if (app.screen == SCR_RUN && !app.overlay && !app.show_help) {
         char now[MAX_INPUT_BYTES * 4];
         current_cmdline_utf8(now, sizeof now);
         if (!app.analyzed) {
-            snprintf(status, sizeof status, " 실행 판정: 아직 분석 안 함 ");
+            status[0] = 0;
         } else if (strcmp(now, app.an.input) != 0) {
             snprintf(status, sizeof status, " 입력이 바뀜: Enter로 다시 분석 ");
             st_style = ST_WARN;
         } else if (run_matches_analysis()) {
-            status[0] = '\0'; /* the result owns its status */
+            show_record = !app.editing[SCR_RUN];
+            int ok = view_run_ok(&app.an, &app.run);
+            const char *state = app.run.cancelled ? "실행 중지" : app.run.timed_out ? "시간 초과" :
+                                ok ? "실행 완료" : "실행 실패";
+            snprintf(status, sizeof status, "%s", *scroll > 0 ? state : "");
+            st_style = ok ? ST_OK : app.run.cancelled ? ST_WARN : ST_BAD;
         } else if (app.an.can_run) {
-            snprintf(status, sizeof status, " 실행 판정: %s ",
-                     app.an.needs_confirm ? "가능 (실행 전 확인 필요)" : "가능");
+            snprintf(status, sizeof status, "%s", app.an.needs_confirm ? " 파일 변경 전 확인 " : "");
             st_style = app.an.needs_confirm ? ST_WARN : ST_OK;
         } else {
             snprintf(status, sizeof status, " 실행 판정: 불가 (아래 이유 참고) ");
@@ -1263,6 +1285,10 @@ static void render(void)
     attron(style_attr(st_style) | A_BOLD);
     int sw = put_clipped(4, left, status, width);
     attroff(style_attr(st_style) | A_BOLD);
+    if (show_record) {
+        draw_inline_control(4, left + sw + 1, 19, app.result_more ? "실행 기록 접기" : "실행 기록 펼치기", ACT_MORE);
+        sw += 20;
+    }
     char pos[96];
     if (total > content_height())
         snprintf(pos, sizeof pos, " %d-%d / %d줄%s ", first, last, total,
@@ -1294,7 +1320,7 @@ static void render(void)
     } else if (app.screen == SCR_DETAIL && app.guided_prefix && app.guided_edit &&
                !app.detail_more && !app.picker && !app.overlay && !app.show_help) {
         curs_set(1);
-        draw_edit_region(CONTENT_TOP + 2, left, width, "파일> ", &app.guided_file, 1);
+        draw_edit_region(CONTENT_TOP + 1, left, width, "파일> ", &app.guided_file, 1);
     } else if (editing) {
         curs_set(1);
         if (app.screen == SCR_SEARCH)
@@ -2019,6 +2045,7 @@ static void handle_key(int is_fn, wint_t ch)
     }
 
     if (is_fn && ch == KEY_F(2)) { picker_open(1); return; }
+    if (is_fn && ch == KEY_F(6) && app.screen == SCR_DETAIL) { toggle_pin(); return; }
     if (is_fn && ch == KEY_F(4)) { app.show_screens = !app.show_screens; return; }
     if (is_fn && ch == KEY_F(3) && app.screen == SCR_DETAIL &&
         app.db->cmds[app.detail_index].nopts > 0) { picker_open(2); return; }
@@ -2214,6 +2241,19 @@ static void handle_key(int is_fn, wint_t ch)
     }
 
     case SCR_RUN:
+        if (enter && app.analyzed) {
+            char now[MAX_INPUT_BYTES * 4];
+            current_cmdline_utf8(now, sizeof now);
+            if (!strcmp(now, app.an.input) && !app.an.can_run) {
+                app.editing[SCR_RUN] = 1;
+                return;
+            }
+            if (!strcmp(now, app.an.input) && run_matches_analysis()) {
+                if (view_run_ok(&app.an, &app.run)) go_screen(SCR_FLOW);
+                else app.editing[SCR_RUN] = 1;
+                return;
+            }
+        }
         if (enter || (!is_fn && (ch == 'x' || ch == 'X'))) {
             if (!app.analyzed && app.cmdline.len == 0) {
                 app.editing[SCR_RUN] = 1;
@@ -2226,7 +2266,7 @@ static void handle_key(int is_fn, wint_t ch)
         return;
 
     case SCR_FLOW:
-        if (!is_fn && (ch == 'd' || ch == 'D')) {
+        if (enter || (!is_fn && (ch == 'd' || ch == 'D'))) {
             app.flow_detail = !app.flow_detail;
             app.scroll[SCR_FLOW] = 0;
             rebuild_flow();
