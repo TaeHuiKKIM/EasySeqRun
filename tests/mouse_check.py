@@ -228,5 +228,69 @@ def run():
         finally:
             t.close()
 
+
+def check_home_pins():
+    with tempfile.TemporaryDirectory(prefix='esr-home-pins-') as work:
+        config = pathlib.Path(work, '.config', 'easyseqrun')
+        config.mkdir(parents=True)
+        pins = config / 'pinned-commands'
+        pins.write_text('grep\ncat\npwd\n', encoding='utf-8')
+        t = Terminal(work, cols=80, rows=24)
+        try:
+            def expect_selected(label):
+                assert any(row.startswith('>') and label in row
+                           for row in (line.strip() for line in t.text().splitlines())), t.text()
+
+            home = t.text()
+            assert home.index('고정한 작업') < home.index('예시 작업')
+            t.expect('파일 복사')
+            expect_selected('줄 수 세기')
+            t.click('[ 고정 해제하기 ]')
+            assert pins.read_text(encoding='utf-8') == 'grep\ncat\npwd\n'
+
+            t.click('cat')
+            expect_selected('cat')
+            t.click('[ 고정 해제하기 ]')
+            assert pins.read_text(encoding='utf-8') == 'grep\npwd\n'
+            expect_selected('줄 수 세기')
+            t.click('[ 고정 해제하기 ]')
+            assert pins.read_text(encoding='utf-8') == 'grep\npwd\n'
+
+            t.tmux('send-keys', '-t', t.name, 'Up')
+            t.drain()
+            expect_selected('pwd')
+            t.send('\r')
+            t.expect('명령어 pwd')
+            t.click('찾기로')
+            t.expect('고정한 작업')
+            expect_selected('pwd')
+            t.click('파일 보기')
+            expect_selected('파일 보기')
+            t.click('[ 고정 해제하기 ]')
+            assert pins.read_text(encoding='utf-8') == 'grep\npwd\n'
+            t.send('wc')
+            t.expect('추천 검색어')
+            assert '고정 해제하기' not in t.text()
+        finally:
+            t.close()
+
+        t = Terminal(work, cols=80, rows=24)
+        try:
+            t.expect('고정한 작업')
+            assert 'cat' not in t.text()
+            t.click('grep')
+            t.click('[ 고정 해제하기 ]')
+            t.click('pwd')
+            t.click('[ 고정 해제하기 ]')
+            assert pins.read_text(encoding='utf-8') == ''
+            assert '고정한 작업' not in t.text()
+            t.expect('예시 작업')
+            t.expect('고정 해제하기')
+            expect_selected('줄 수 세기')
+        finally:
+            t.close()
+    print('PASS pinned tasks above examples, focus-aware unpin, restart, and empty state at 80x24')
+
 if __name__ == '__main__':
     run()
+    check_home_pins()

@@ -45,6 +45,10 @@
 
 typedef enum { SCR_SEARCH, SCR_DETAIL, SCR_RUN, SCR_FLOW, SCR_COUNT } Screen;
 
+enum { HOME_EXAMPLE_COUNT = 3 };
+static const char *const home_example_names[HOME_EXAMPLE_COUNT] = {"줄 수 세기", "파일 보기", "파일 복사"};
+static const char *const home_example_queries[HOME_EXAMPLE_COUNT] = {"줄 수", "내용 보기", "복사"};
+
 static const char *const SCREEN_NAMES[SCR_COUNT] = { "찾기", "설명", "구성/실행", "연결 원리" };
 
 /* 한 줄 입력창. 와이드 문자로 보관하고, 분석할 때 UTF-8로 바꾼다. */
@@ -260,7 +264,8 @@ typedef enum {
     ACT_SEARCH, ACT_OPEN, ACT_EXAMPLE, ACT_ANALYZE, ACT_RUN,
     ACT_EDIT, ACT_THEORY, ACT_HELP, ACT_CLOSE, ACT_QUIT, ACT_NEW_SEARCH,
     ACT_CONFIRM, ACT_CANCEL, ACT_MORE, ACT_BACK, ACT_CLEAR_QUERY, ACT_DISABLED, ACT_GUIDE, ACT_GUIDE_CLOSE, ACT_CATALOG, ACT_OPTIONS, ACT_PICK_APPLY, ACT_PICK_CANCEL, ACT_PICK_ARGS,
-    ACT_SCREENS, ACT_FLOW, ACT_PIN, ACT_STOP, ACT_GUIDED_FILE, ACT_SUGGEST0, ACT_SUGGEST1, ACT_SUGGEST2
+    ACT_SCREENS, ACT_FLOW, ACT_PIN, ACT_UNPIN, ACT_STOP, ACT_GUIDED_FILE,
+    ACT_SUGGEST0, ACT_SUGGEST_LAST = ACT_SUGGEST0 + MAX_PINNED_COMMANDS + HOME_EXAMPLE_COUNT - 1
 } Action;
 typedef struct { int x, y, width, height; Action action; } Hit;
 static Hit hits[16];
@@ -297,13 +302,13 @@ static int draw_button(int y, int x, const char *label, Action action, int prima
     /* Explicitly paint every cell, then reset attributes before adjacent UI. */
     attrset(primary ? a : A_NORMAL);
     for (int row = 0; row < 3; row++) mvhline(y + row, x, ' ', width);
-    attrset(action == ACT_DISABLED ? A_DIM : primary ? a : chrome_attr());
+    attrset(action == ACT_DISABLED ? (style_attr(ST_DIM) | A_DIM) : primary ? a : chrome_attr());
     mvhline_set(y, x + 1, WACS_HLINE, width - 2);
     mvhline_set(y + 2, x + 1, WACS_HLINE, width - 2);
     mvadd_wch(y, x, WACS_ULCORNER); mvadd_wch(y, x + width - 1, WACS_URCORNER);
     mvadd_wch(y + 2, x, WACS_LLCORNER); mvadd_wch(y + 2, x + width - 1, WACS_LRCORNER);
     mvadd_wch(y + 1, x, WACS_VLINE); mvadd_wch(y + 1, x + width - 1, WACS_VLINE);
-    attrset(action == ACT_DISABLED ? A_DIM : a);
+    attrset(action == ACT_DISABLED ? (style_attr(ST_DIM) | A_DIM) : a);
     mvhline(y + 1, x + 1, ' ', width - 2);
     put_clipped(y + 1, x + (width - display_width(label)) / 2, label, width - 2);
     attrset(A_NORMAL);
@@ -334,18 +339,54 @@ static int is_pinned(int command)
     return 0;
 }
 
+static int home_pin_count(void)
+{
+    return !app.query.len && !app.searched ? app.pins.count : 0;
+}
+
+static int current_suggestion(void)
+{
+    if (app.suggestion_selected >= 0) return app.suggestion_selected;
+    return app.query.len ? -1 : home_pin_count();
+}
+
+static int selected_home_pin(void)
+{
+    int row = current_suggestion();
+    return row >= 0 && row < home_pin_count() ? app.pins.command[row] : -1;
+}
+
+static int ensure_pin_directory(void)
+{
+    return tutorial_dir[0] &&
+           (mkdir(tutorial_base, 0700) == 0 || errno == EEXIST) &&
+           (mkdir(tutorial_dir, 0700) == 0 || errno == EEXIST);
+}
+
 static void toggle_pin(void)
 {
-    if (!tutorial_dir[0] ||
-        (mkdir(tutorial_base, 0700) < 0 && errno != EEXIST) ||
-        (mkdir(tutorial_dir, 0700) < 0 && errno != EEXIST)) {
+    if (!ensure_pin_directory()) {
         set_msg(ST_BAD, "고정 목록을 저장할 수 없습니다.");
         return;
     }
     int rc = pins_toggle(&app.pins, app.db, tutorial_dir, app.detail_index);
-    if (rc == -2) set_msg(ST_WARN, "최대 3개까지 고정할 수 있습니다.");
-    else if (rc < 0) set_msg(ST_BAD, "고정 목록을 저장할 수 없습니다.");
-    else set_msg(ST_OK, is_pinned(app.detail_index) ? "검색 첫 화면에 고정했습니다." : "고정을 풀었습니다.");
+    if (rc < 0) set_msg(ST_BAD, "고정 목록을 저장할 수 없습니다.");
+    else {
+        if (!app.prior_query.len) app.prior_candidate = -1;
+        set_msg(ST_OK, is_pinned(app.detail_index) ? "검색 첫 화면에 고정했습니다." : "고정을 풀었습니다.");
+    }
+}
+
+static void unpin_home_selection(void)
+{
+    int command = selected_home_pin();
+    if (command < 0) return;
+    if (pins_remove(&app.pins, app.db, tutorial_dir, command) < 0) {
+        set_msg(ST_BAD, "고정 목록을 저장할 수 없습니다.");
+        return;
+    }
+    app.suggestion_selected = -1;
+    set_msg(ST_OK, "고정을 풀었습니다.");
 }
 
 static void draw_actions(void)
@@ -362,12 +403,11 @@ static void draw_actions(void)
     case SCR_SEARCH:
         if (app.searched && app.nitems > 0 && !app.editing[SCR_SEARCH]) { label = "설명 읽기"; primary = ACT_OPEN; }
         if (!app.searched && !app.query.len) {
-            static const char *const names[] = {"줄 수 세기", "파일 보기", "파일 복사"};
-            int i = app.suggestion_selected < 0 ? 0 : app.suggestion_selected;
-            int count = app.pins.count ? app.pins.count : 3;
-            if (i >= count) i = 0;
-            snprintf(chosen_label, sizeof chosen_label, "%s 열기", app.pins.count ?
-                     app.db->cmds[app.pins.command[i]].name : names[i]);
+            int pin_count = home_pin_count();
+            int row = current_suggestion();
+            const char *name = row < pin_count ? app.db->cmds[app.pins.command[row]].name
+                                               : home_example_names[row - pin_count];
+            snprintf(chosen_label, sizeof chosen_label, "%s 열기", name);
             label = display_width(chosen_label) <= 18 ? chosen_label : "선택한 항목 열기";
         } else if (!app.searched && app.suggestion_selected >= 0) label = "선택한 항목 열기";
         secondary = ACT_DISABLED;
@@ -406,7 +446,12 @@ static void draw_actions(void)
     draw_button(y, right - 20, label, primary, primary != ACT_FLOW && primary != ACT_THEORY, 20);
     if (secondary != ACT_DISABLED)
         draw_button(y, left, back, secondary, 0, 14);
-    if (app.screen == SCR_SEARCH && (!app.searched || !app.nitems)) draw_button(y, left, "전체 명령 보기", ACT_CATALOG, 0, 18);
+    if (app.screen == SCR_SEARCH && (!app.searched || !app.nitems)) {
+        int next = draw_button(y, left, "전체 명령 보기", ACT_CATALOG, 0, 18);
+        if (!app.query.len && !app.searched)
+            draw_button(y, next, "고정 해제하기",
+                        selected_home_pin() >= 0 ? ACT_UNPIN : ACT_DISABLED, 0, 18);
+    }
 
 
     if (app.screen == SCR_RUN && run_matches_analysis() && !app.editing[SCR_RUN]) {
@@ -758,14 +803,14 @@ static void refresh_suggestions(void)
 
 static int suggestion_count(void)
 {
-    return app.query.len ? app.nsuggestions : app.pins.count ? app.pins.count : 3;
+    return app.query.len ? app.nsuggestions : home_pin_count() + HOME_EXAMPLE_COUNT;
 }
 
 static void draw_suggestions(void)
 {
     if (app.screen != SCR_SEARCH || app.searched)
         return;
-    static const char *const examples[] = {"줄 수 세기", "파일 보기", "파일 복사"};
+    int pin_count = home_pin_count();
     int left = frame_left(), width = frame_width();
     int count = suggestion_count();
     int label_cells = 16;
@@ -781,14 +826,23 @@ static void draw_suggestions(void)
         return;
     }
     attrset(style_attr(ST_DIM));
-    put_clipped(CONTENT_TOP, left + 2, app.query.len ? "추천 검색어" : app.pins.count ? "고정한 작업" : "예시 작업", width - 4);
+    put_clipped(CONTENT_TOP, left + 2, app.query.len ? "추천 검색어" :
+                pin_count ? "고정한 작업" : "예시 작업", width - 4);
+    int tight = pin_count && content_height() < 2 * (pin_count + HOME_EXAMPLE_COUNT) + 2;
+    int suggestion_top = CONTENT_TOP + (pin_count ? 2 * pin_count + 1 - tight : 0);
+    if (pin_count)
+        put_clipped(suggestion_top, left + 2, "예시 작업", width - 4);
+    int selected = current_suggestion();
     for (int i = 0; i < count; i++) {
-        int y = CONTENT_TOP + 2 + i * 2;
-        int active = i == app.suggestion_selected || (!app.query.len && app.suggestion_selected < 0 && i == 0);
+        /* Both groups fit at 80×24, including the tutorial line. */
+        int y = i < pin_count ? CONTENT_TOP + 1 + 2 * i
+                : suggestion_top + 2 - tight + (i - pin_count) * 2;
+        int active = i == selected;
         attrset(active ? (has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE) : A_NORMAL);
         mvhline(y, left, ' ', width);
         const char *label = app.query.len ? app.suggestions[i].query :
-                            app.pins.count ? app.db->cmds[app.pins.command[i]].name : examples[i];
+                            i < pin_count ? app.db->cmds[app.pins.command[i]].name :
+                            home_example_names[i - pin_count];
         const char *name = app.query.len && app.suggestions[i].cmd_index >= 0
                          ? app.db->cmds[app.suggestions[i].cmd_index].name : "";
         put_clipped(y, left, active ? ">" : " ", 1);
@@ -1338,7 +1392,7 @@ static void render(void)
         int cursor_y, cursor_x;
         getyx(stdscr, cursor_y, cursor_x);
         attrset(style_attr(ST_DIM));
-        put_clipped(3, left + 12, app.pins.count ? app.db->cmds[app.pins.command[0]].name : "예: 줄 수", width - 14);
+        put_clipped(3, left + 12, "예: 줄 수", width - 14);
         attrset(A_NORMAL);
         move(cursor_y, cursor_x);
     }
@@ -1402,14 +1456,14 @@ static void do_search(void)
 /* A suggestion selects a search result. It never runs the command. */
 static void choose_suggestion(int index)
 {
-    static const char *const examples[] = {"줄 수", "내용 보기", "복사"};
+    int pin_count = home_pin_count();
     if (index < 0 || index >= suggestion_count())
         return;
     app.prior_query = app.query;
     app.prior_candidate = index;
     app.restore_query = 1;
     app.return_catalog = 0;
-    if (!app.query.len && app.pins.count) {
+    if (index < pin_count) {
         app.detail_index = app.pins.command[index];
         app.detail_more = 0;
         app.guided_prefix = NULL;
@@ -1420,7 +1474,7 @@ static void choose_suggestion(int index)
         go_screen(SCR_DETAIL);
         return;
     }
-    const char *label = app.query.len ? app.suggestions[index].query : examples[index];
+    const char *label = app.query.len ? app.suggestions[index].query : home_example_queries[index - pin_count];
     edit_set_utf8(&app.query, label);
     do_search();
     if (app.nitems > 0) {
@@ -1441,7 +1495,7 @@ static void choose_suggestion(int index)
 static void accept_search(void)
 {
     if (!app.query.len)
-        choose_suggestion(app.suggestion_selected < 0 ? 0 : app.suggestion_selected);
+        choose_suggestion(current_suggestion());
     else if (!app.searched && app.suggestion_selected >= 0)
         choose_suggestion(app.suggestion_selected);
     else {
@@ -1967,6 +2021,14 @@ static void handle_mouse(void)
             go_screen((Screen)(h.action - ACT_TAB0));
             return;
         }
+        if (h.action >= ACT_SUGGEST0 && h.action <= ACT_SUGGEST_LAST) {
+            int row = h.action - ACT_SUGGEST0;
+            if (home_pin_count() && !(ev.bstate & BUTTON1_DOUBLE_CLICKED))
+                app.suggestion_selected = row;
+            else
+                choose_suggestion(row);
+            return;
+        }
         switch (h.action) {
         case ACT_CATALOG: picker_open(1); break;
         case ACT_OPTIONS: picker_open(2); break;
@@ -1980,8 +2042,7 @@ static void handle_mouse(void)
         case ACT_FLOW: go_screen(SCR_FLOW); break;
         case ACT_PIN: toggle_pin(); break;
         case ACT_GUIDED_FILE: app.guided_edit = 1; break;
-        case ACT_SUGGEST0: case ACT_SUGGEST1: case ACT_SUGGEST2:
-            choose_suggestion(h.action - ACT_SUGGEST0); break;
+        case ACT_UNPIN: unpin_home_selection(); break;
         case ACT_ANALYZE: do_analyze(); break;
         case ACT_RUN: do_run(); break;
         case ACT_EDIT: go_screen(SCR_RUN); app.editing[SCR_RUN] = 1; break;
@@ -2137,6 +2198,14 @@ static void handle_key(int is_fn, wint_t ch)
         return;
     }
 
+    if (app.screen == SCR_SEARCH && !app.searched && is_fn &&
+        (ch == KEY_UP || ch == KEY_DOWN)) {
+        int next = current_suggestion() + (ch == KEY_DOWN ? 1 : -1);
+        if (next >= (app.query.len ? -1 : 0) && next < suggestion_count())
+            app.suggestion_selected = next;
+        return;
+    }
+
     /* ---- 입력 중 ---- */
     if (app.editing[app.screen]) {
         if (!is_fn && ch == KEY_ESC) {
@@ -2151,13 +2220,6 @@ static void handle_key(int is_fn, wint_t ch)
             }
             if (is_fn && (ch == KEY_UP || ch == KEY_DOWN) && app.searched && app.nitems > 0) {
                 app.editing[SCR_SEARCH] = 0;
-                return;
-            }
-            if (!app.searched && is_fn && (ch == KEY_UP || ch == KEY_DOWN)) {
-                int count = suggestion_count();
-                int current = !app.query.len && app.suggestion_selected < 0 ? 0 : app.suggestion_selected;
-                int next = current + (ch == KEY_DOWN ? 1 : -1);
-                if (next >= -1 && next < count) app.suggestion_selected = next;
                 return;
             }
             int previous_len = app.query.len;
