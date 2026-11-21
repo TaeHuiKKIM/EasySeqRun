@@ -52,7 +52,7 @@ def run():
             assert '명령 찾기' in home and '예: 줄 수' in home
             assert '3 구성/실행' not in home
             assert not any(word in home for word in ['어떤 작업', '바로 시작하기', '사용 순서'])
-            assert home.splitlines()[-1].rstrip().endswith('[?] 도움말')
+            assert home.splitlines()[-2].rstrip().endswith('[?] 도움말')
             print('PASS home reserves the footer for the help control')
             def footer_pos(label):
                 rows = t.text().splitlines()

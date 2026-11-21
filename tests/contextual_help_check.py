@@ -21,8 +21,8 @@ FLOW = '박스를 따라 입력부터 출력까지 확인하세요.'
 
 def hint(t, message):
     t.expect(message)
-    assert message in t.text().splitlines()[-6]
-    assert HIDE in t.text().splitlines()[-6]
+    row = t.text().splitlines()[-6]
+    assert row.split(message, 1)[1].startswith('   ' + HIDE), row
     assert not re.search(r'\b[1-4]/4\b|건너뛰기|프로그램 사용 안내', t.text())
 
 
@@ -37,7 +37,9 @@ def popup_frame(t, title):
 
 def check_workflow(t):
     footer = t.locate(HELP)
-    assert footer[1] == 23
+    assert footer[1] == 22
+    gray_row = t.tmux('capture-pane', '-pe', '-t', t.name).splitlines()[footer[1]]
+    assert re.search(r'\x1b\[[0-9;]*48;5;238[;m].*\[\?\] 도움말', gray_row), gray_row
     assert HIDE not in t.text()
     t.expect('고정한 작업')
     before = t.text()
@@ -52,11 +54,14 @@ def check_workflow(t):
     t.expect(' 도움말 ─')
     t.expect('화면별 안내 켜기')
     assert popup_frame(t, '도움말') == catalog_frame, 'Help uses different modal geometry'
+    t.expect('마우스로 버튼을 누르거나 키보드 단축키를 사용하세요.')
     top = t.text()
+    assert '기본 사용 방법' not in top
+    assert top.splitlines()[-1].strip() == '', 'Help drew text outside the modal'
     t.mouse(12, 7, button=65)
     assert top != t.text(), 'Help wheel should scroll'
     t.send('\x1bOF')
-    t.expect('기본 실행 시간 제한은 10초입니다.')
+    t.expect('파일 변경은 되돌릴 수 없습니다.')
     t.expect('실제 한글 입력 전환')
     t.send('\x1b')
     assert t.text() == before, 'Closing help changed the search screen'
@@ -113,7 +118,7 @@ def check_workflow(t):
     t.click('화면별 안내 끄기')
     assert HIDE not in t.text()
     t.resize(120, 32)
-    assert t.locate(HELP)[1] == 31
+    assert t.locate(HELP)[1] == 30
     assert HIDE not in t.text()
     print('PASS state-based search, detail, execution and flow hints; hide and re-enable')
 

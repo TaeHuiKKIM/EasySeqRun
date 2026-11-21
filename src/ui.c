@@ -1139,13 +1139,14 @@ static const char *context_hint(void)
 static void draw_context_hint(void)
 {
     if (!app.show_context_help) return;
-    const int hide_width = 8;
+    const char *hide = "[숨김]";
+    const int hide_width = display_width(hide) + 2, gap = 2;
     int y = LINES - 6;
-    int left = frame_left(), width = frame_width();
+    int x = frame_left() + TEXT_INSET;
     attr_t muted = style_attr(ST_DIM);
     attrset(muted);
-    put_clipped(y, left + TEXT_INSET, context_hint(), width - hide_width - 2 * TEXT_INSET);
-    draw_inline_control(y, left + width - hide_width, hide_width, "[숨김]", ACT_CONTEXT_HIDE, muted);
+    int used = put_clipped(y, x, context_hint(), frame_width() - hide_width - gap - 2 * TEXT_INSET);
+    draw_inline_control(y, x + used + gap, hide_width, hide, ACT_CONTEXT_HIDE, muted);
 }
 
 static void draw_search_preview(void)
@@ -1336,21 +1337,21 @@ static void render(void)
 
     draw_actions();
     draw_context_hint();
-    /* 메시지와 키 안내 */
-    attron(style_attr(app.msg_style));
-    put_clipped(LINES - 2, left, app.msg, width);
-    attroff(style_attr(app.msg_style));
+    /* 긴 상태 메시지는 도움말 버튼과 겹치지 않도록 다음 줄에 둔다. */
+    int msg_y = LINES - 2;
     fill_row(LINES - 1, chrome_attr());
-    if (app.show_help) {
-        attrset(style_attr(ST_DIM));
-        put_clipped(LINES - 1, left + TEXT_INSET, "휠/방향키 스크롤   g: 화면별 안내   ? 또는 Esc: 닫기", width - 2 * TEXT_INSET);
-        attrset(A_NORMAL);
-    } else if (!app.overlay && !app.picker && !app.running) {
+    if (!app.show_help && !app.overlay && !app.picker && !app.running) {
         const char *label = "[?] 도움말";
         int help_width = display_width(label) + 2;
-        draw_inline_control(LINES - 1, left + width - help_width, help_width, label,
-                            ACT_HELP, style_attr(ST_DIM));
+        int help_x = left + width - TEXT_INSET - help_width;
+        draw_inline_control(LINES - 2, help_x, help_width, label, ACT_HELP,
+                            has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE);
+        if (display_width(app.msg) > help_x - left - TEXT_INSET)
+            msg_y++;
     }
+    attron(style_attr(app.msg_style));
+    put_clipped(msg_y, left, app.msg, width);
+    attroff(style_attr(app.msg_style));
 
     if (app.overlay || app.show_help || app.picker) draw_popup();
 
