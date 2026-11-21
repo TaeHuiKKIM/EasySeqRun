@@ -36,3 +36,5 @@
 - [복사 명령 설명](../screenshots/2026-11-18-disclosure/detail.jpg) · [pwd 실제 출력](../screenshots/2026-11-18-disclosure/result.jpg) · Chrome과 Ubuntu ttyd로 촬영.
 
 - [실행 후 다시 찾기](../screenshots/2026-11-19-restart/result.jpg) · [종료 확인](../screenshots/2026-11-19-restart/quit.jpg) · Ubuntu ttyd와 Chrome에서 촬영.
+
+- [PR #7 수정 후 통합 검사 로그](2026-11-22-pr7-regression.log) · Ubuntu 컨테이너, ncursesw, C.UTF-8, tmux · [변경 기록](../changes/2026-11-22-pin-replacement-feedback.md)
