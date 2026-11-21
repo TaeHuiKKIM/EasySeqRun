@@ -68,7 +68,10 @@ int main(int argc, char **argv)
     assert(pins_toggle(&pins, &db, config, pin_cat) == 0);
     assert(pins.count == 3 && pins.command[0] == pin_wc &&
            pins.command[1] == pin_ls && pins.command[2] == pin_cat);
-    assert(pins_toggle(&pins, &db, config, pin_cp) == 0);
+    int replaced = -1;
+    assert(pins_toggle_with_replacement(&reloaded, &db, config, pin_cp, &replaced) == 0);
+    assert(replaced == pin_wc);
+    pins = reloaded;
     assert(pins.count == 3 && pins.command[0] == pin_ls &&
            pins.command[1] == pin_cat && pins.command[2] == pin_cp);
     assert(pins_toggle(&pins, &db, config, pin_cp) == 0);

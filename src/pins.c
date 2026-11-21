@@ -119,8 +119,10 @@ static int save_pins(const CommandPins *pins, const CommandDB *db,
 }
 
 static int update_pins(CommandPins *pins, const CommandDB *db,
-                       const char *config_dir, int cmd_index, int remove_only)
+                       const char *config_dir, int cmd_index, int remove_only, int *replaced)
 {
+    if (replaced) *replaced = -1;
+    int removed = -1;
     if (cmd_index < 0 || cmd_index >= db->ncmds) return -1;
     char lock_path[PATH_MAX];
     if (make_path(lock_path, config_dir, PIN_LOCK) < 0) return -1;
@@ -146,13 +148,17 @@ static int update_pins(CommandPins *pins, const CommandDB *db,
         goto done;
     } else {
         if (next.count == MAX_PINNED_COMMANDS) {
+            removed = next.command[0];
             memmove(next.command, next.command + 1, sizeof next.command - sizeof *next.command);
             next.count--;
         }
         next.command[next.count++] = cmd_index;
     }
     rc = save_pins(&next, db, config_dir);
-    if (rc == 0) *pins = next;
+    if (rc == 0) {
+        *pins = next;
+        if (replaced) *replaced = removed;
+    }
 
 done:
     close(lock);
@@ -162,11 +168,17 @@ done:
 int pins_toggle(CommandPins *pins, const CommandDB *db,
                 const char *config_dir, int cmd_index)
 {
-    return update_pins(pins, db, config_dir, cmd_index, 0);
+    return pins_toggle_with_replacement(pins, db, config_dir, cmd_index, NULL);
 }
 
 int pins_remove(CommandPins *pins, const CommandDB *db,
                 const char *config_dir, int cmd_index)
 {
-    return update_pins(pins, db, config_dir, cmd_index, 1);
+    return update_pins(pins, db, config_dir, cmd_index, 1, NULL);
+}
+
+int pins_toggle_with_replacement(CommandPins *pins, const CommandDB *db,
+                                 const char *config_dir, int cmd_index, int *replaced)
+{
+    return update_pins(pins, db, config_dir, cmd_index, 0, replaced);
 }

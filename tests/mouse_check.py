@@ -244,6 +244,17 @@ def check_home_pins():
             home = t.text()
             assert home.index('고정한 작업') < home.index('예시 작업')
             t.expect('파일 복사')
+            t.click('파일 복사', double=True)
+            t.expect('명령어 cp')
+            t.click('고정')
+            t.expect('grep 대신 cp을(를) 고정했습니다.')
+            assert pins.read_text() == 'cat\npwd\ncp\n'
+            t.click('고정 해제')
+            t.click('찾기로')
+            # Restore the fixture through another window before reopening.
+            t.close()
+            pins.write_text('grep\ncat\npwd\n')
+            t = Terminal(work, cols=80, rows=24)
             expect_selected('줄 수 세기')
             t.click('[ 고정 해제하기 ]')
             assert pins.read_text(encoding='utf-8') == 'grep\ncat\npwd\n'

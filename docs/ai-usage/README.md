@@ -40,3 +40,5 @@
 - [설명 버튼 고정과 다시 찾기](2026-11-19-restart.md)
 
 - [고정 작업의 배치와 해제 UI](2026-11-20-home-pinned-tasks.md) — 사용자 요청과 Codex 구현
+
+- [고정 교체 안내와 기본 선택 검사 보완](2026-11-22-pin-replacement-feedback.md)

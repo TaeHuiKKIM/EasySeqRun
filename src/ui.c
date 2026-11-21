@@ -369,11 +369,15 @@ static void toggle_pin(void)
         set_msg(ST_BAD, "고정 목록을 저장할 수 없습니다.");
         return;
     }
-    int rc = pins_toggle(&app.pins, app.db, tutorial_dir, app.detail_index);
+    int replaced;
+    int rc = pins_toggle_with_replacement(&app.pins, app.db, tutorial_dir, app.detail_index, &replaced);
     if (rc < 0) set_msg(ST_BAD, "고정 목록을 저장할 수 없습니다.");
     else {
         if (!app.prior_query.len) app.prior_candidate = -1;
-        set_msg(ST_OK, is_pinned(app.detail_index) ? "검색 첫 화면에 고정했습니다." : "고정을 풀었습니다.");
+        if (replaced >= 0)
+            set_msg(ST_OK, "%s 대신 %s을(를) 고정했습니다.",
+                    app.db->cmds[replaced].name, app.db->cmds[app.detail_index].name);
+        else set_msg(ST_OK, is_pinned(app.detail_index) ? "검색 첫 화면에 고정했습니다." : "고정을 풀었습니다.");
     }
 }
 
