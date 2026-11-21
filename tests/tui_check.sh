@@ -153,7 +153,7 @@ tmux resize-window -t "$S" -x 100 -y 30; sleep 0.6
 check "T14b 다시 키우면 기존 실행 화면 유지" "명령> wc -l < input.txt"
 
 keys "?"
-check "T15 도움말" "도움말"
+check "T15 도움말" " 도움말 ─" "기본 사용 방법" "화면별 안내 켜기" "닫기"
 keys Escape; sleep 0.3
 keys q
 check "T16a 종료 확인" "프로그램을 종료할까요?"

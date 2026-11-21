@@ -42,3 +42,5 @@
 - [고정 작업의 배치와 해제 UI](2026-11-20-home-pinned-tasks.md) — 사용자 요청과 Codex 구현
 
 - [고정 교체 안내와 기본 선택 검사 보완](2026-11-22-pin-replacement-feedback.md)
+
+- [도움말 통합 및 화면별 안내](2026-11-22-contextual-help.md) — 사용자 디자인·동작 지정, Codex 구현·검증.

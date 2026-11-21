@@ -39,3 +39,5 @@
 - [설명 버튼 고정과 다시 찾기](2026-11-19-restart.md)
 
 - [고정 교체 안내와 기본 선택 검사 보완](2026-11-22-pin-replacement-feedback.md)
+
+- [작은 도움말 창의 End 검증](2026-11-22-help-scroll-end-check.md) — 2026-11-22, `d7b1c36` 기준 통합 도움말 검사.

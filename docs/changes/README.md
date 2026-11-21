@@ -48,3 +48,5 @@ AI 초안, 사용자의 피드백, 수정 내용과 검증 결과를 버전별�
 - [찾기 첫 화면의 고정 작업과 해제 버튼](2026-11-20-home-pinned-tasks.md) — 기준 `c488738`
 
 - [고정 교체 안내와 기본 선택 검사 보완](2026-11-22-pin-replacement-feedback.md)
+
+- [통합 도움말과 화면별 안내](2026-11-22-contextual-help.md) — 기준 `d7b1c36`, `feat/contextual-help`.

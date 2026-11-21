@@ -846,39 +846,6 @@ void view_flow(Doc *d, const Analysis *a, const RunResult *r, int detail)
         doc_add(d, ST_DIM, "[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]");
 }
 
-/* ================= 도움말 ================= */
-
-void view_help(Doc *d)
-{
-    doc_clear(d);
-    doc_add(d, ST_TITLE, "도움말 (? 또는 Esc로 닫기)");
-    doc_add(d, ST_LABEL, "어디서나");
-    doc_add_ind(d, ST_NORMAL, 2, "Tab / Shift+Tab   다음 / 이전 화면");
-    doc_add_ind(d, ST_NORMAL, 2, "Ctrl+C            ESR 종료");
-    doc_add(d, ST_LABEL, "입력 중일 때 (화면 아래에 [입력 중] 표시)");
-    doc_add_ind(d, ST_NORMAL, 2, "글자 입력, Backspace, Delete, 왼쪽/오른쪽, Home/End, Ctrl+U(모두 지우기)");
-    doc_add_ind(d, ST_NORMAL, 2, "Enter             찾기 화면: 검색 / 구성 화면: 분석");
-    doc_add_ind(d, ST_NORMAL, 2, "Esc               입력 끝내기 (단축키를 쓰려면 먼저 Esc)");
-    doc_add(d, ST_LABEL, "입력 중이 아닐 때");
-    doc_add_ind(d, ST_NORMAL, 2, "1 2 3 4           찾기 / 설명 / 구성,실행 / 연결 원리 화면");
-    doc_add_ind(d, ST_NORMAL, 2, "위/아래, PgUp/PgDn, Home/End   스크롤 (찾기 화면: 결과 선택)");
-    doc_add_ind(d, ST_NORMAL, 2, "/ 또는 e          다시 입력");
-    doc_add_ind(d, ST_NORMAL, 2, "?                 이 도움말");
-    doc_add_ind(d, ST_NORMAL, 2, "q                 ESR 종료");
-    doc_add(d, ST_LABEL, "화면별");
-    doc_add_ind(d, ST_NORMAL, 2, "1 찾기     Enter: 설명 보기   r: 선택한 명령 줄을 구성/실행 입력창으로");
-    doc_add_ind(d, ST_NORMAL, 2, "2 설명     n/p 또는 오른쪽/왼쪽: 다음/이전 명령   r: 예시 명령 가져가기");
-    doc_add_ind(d, ST_NORMAL, 2, "3 구성     Enter(입력 중): 분석   Enter(입력 끝): 실행   y/n: 확인 창");
-    doc_add_ind(d, ST_NORMAL, 2, "4 원리     d: 상세 보기 [일반 원리] 켜기/끄기");
-    doc_blank(d);
-    doc_add(d, ST_LABEL, "알아 둘 점");
-    doc_add_bullet(d, ST_NORMAL, 2, "한글 입력 상태에서는 단축키(q, r, y ...)가 동작하지 않을 수 있습니다. 영문 상태로 바꾸세요.");
-    doc_add_bullet(d, ST_NORMAL, 2, "실행되는 명령의 표준 입력은 /dev/null 입니다 (< 파일 을 쓰면 그 파일). 키보드 입력을 기다리는 사용은 지원하지 않습니다.");
-    doc_add_bullet(d, ST_NORMAL, 2, "> 는 파일 내용을 지우고 덮어쓰고, >> 는 끝에 덧붙입니다. 둘 다 실행 전에 확인 창이 뜹니다.");
-    doc_add_bullet(d, ST_NORMAL, 2, "실행 시간 제한을 넘으면 ESR이 명령을 강제로 끝냅니다. (기본 10초)");
-    doc_add_bullet(d, ST_NORMAL, 2, "실행 중에는 키 입력을 받지 않습니다. (실행 취소 키는 확장 기능)");
-}
-
 /* ================= 화면 모드의 간결한 읽기 화면 ================= */
 /* CLI 문구와 원본 상세 문서는 유지한다. UI의 자세히 보기에서 원문을 연다. */
 
@@ -1446,31 +1413,37 @@ void view_tui_flow_detail(Doc *d, const Analysis *a, const RunResult *r, int wid
 void view_tui_help(Doc *d, const CommandDB *db)
 {
     doc_clear(d);
-    doc_add(d, ST_TITLE, "도움말");
-    doc_add(d, ST_NORMAL, "마우스로 버튼을 누르거나 키보드 단축키를 사용하세요.");
+    doc_add(d, ST_LABEL, "기본 사용 방법");
+    doc_add_bullet(d, ST_NORMAL, 2, "찾기에서 키워드/별칭/명령어 이름을 입력하거나 예시 작업을 고르세요.");
+    doc_add_bullet(d, ST_NORMAL, 2, "검색 결과를 골라 [설명 읽기]로 사용법과 예시를 확인하세요. 전체 목록은 [전체 명령 보기]에서 엽니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "[옵션 선택]에서 옵션과 값을 고르거나 [실행 준비]로 예시 명령을 가져오세요.");
+    doc_add_bullet(d, ST_NORMAL, 2, "구성/실행에서 입력을 [명령 확인]으로 분석한 뒤 [실행하기]를 누르세요. 파일 변경은 확인 창에서 결정합니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "결과에서 [연결 원리]를 열어 입출력 흐름을 보고 [프로세스 정보 보기]로 실행 기록을 확인하세요.");
     doc_blank(d);
-    doc_add(d, ST_LABEL, "마우스");
-    doc_add_bullet(d, ST_NORMAL, 2, "탭 클릭: 화면 이동 / 입력창 클릭: 입력 재개");
-    doc_add_bullet(d, ST_NORMAL, 2, "검색 결과 클릭: 선택 / 더블클릭: 설명 읽기");
-    doc_add_bullet(d, ST_NORMAL, 2, "전체 명령 보기: 전체 명령 보기 / 옵션 선택: 체크 후 값과 인자 수정");
-    doc_add_bullet(d, ST_NORMAL, 2, "휠: 본문 스크롤 / 파일 변경은 확인 창에서 결정");
+
+    doc_add(d, ST_LABEL, "키보드와 마우스");
+    doc_add_bullet(d, ST_NORMAL, 2, "화면 이동 버튼 또는 F4로 화면을 고릅니다. Tab/Shift+Tab으로 이동하거나 입력을 끝내고 1~4를 누릅니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "입력창 클릭 또는 e//로 입력을 시작합니다. Ctrl+U로 지우고 Enter로 검색/명령 확인, Esc로 입력을 끝냅니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "결과 클릭/방향키로 선택하고 더블클릭/Enter로 엽니다. r로 선택한 명령이나 예시를 가져옵니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "F2는 전체 명령 목록, 설명 화면의 F3은 옵션 선택, F6은 작업 고정/해제(최대 3개)입니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "옵션 창에서 Space로 체크, v로 값 편집, Tab으로 인자 편집, F10으로 명령 확인을 합니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "o로 설명/실행 기록을 펼치거나 접습니다. 설명에서 n/p 또는 좌우 방향키로 다음/이전 명령을 봅니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "휠/위아래 방향키/PgUp/PgDn으로 스크롤하고 Home/End로 처음/끝을 봅니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "확인한 명령은 x로 실행합니다. Enter는 화면의 다음 동작에 따릅니다. 파일 변경 확인은 y로 승인, n이나 Esc로 취소합니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "연결 원리에서 d 또는 Enter로 프로세스 정보를 전환합니다. 이전 화면으로는 상단 버튼이나 Esc를 사용합니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "[?] 도움말을 클릭하거나 입력을 끝내고 ?를 누르세요. 팝업에서 g로 화면별 안내를 전환합니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "종료 버튼/Ctrl+C 또는 입력 종료 후 q로 종료를 요청합니다. 확인 창에서 y는 종료, Enter는 계속 사용입니다.");
     doc_blank(d);
-    doc_add(d, ST_LABEL, "키보드");
-    doc_add_bullet(d, ST_NORMAL, 2, "Tab: 다음 화면 / Esc: 입력 끝 또는 찾기로");
-    doc_add_bullet(d, ST_NORMAL, 2, "Enter: 검색, 명령 확인, 실행 / r: 명령 가져오기");
-    doc_add_bullet(d, ST_NORMAL, 2, "F2: 전체 명령 보기 / 설명에서 F3: 옵션 선택");
-    doc_add_bullet(d, ST_NORMAL, 2, "옵션 창: Space 선택, v 값 수정, Tab 인자 수정, F10 명령 확인");
-    doc_add_bullet(d, ST_NORMAL, 2, "방향키: 선택 또는 스크롤 / PgUp, PgDn: 한 페이지 이동");
-    doc_add_bullet(d, ST_NORMAL, 2, "o: 설명 또는 실행 기록 펼치기 / d: 연결 원리 상세 / n, p: 다른 명령 설명");
-    doc_add_bullet(d, ST_NORMAL, 2, "Ctrl+U: 입력 지우기 / ?: 도움말 / q: 종료");
-    doc_blank(d);
+
     list_registered_keywords(d, db);
     doc_blank(d);
     doc_add(d, ST_LABEL, "실행할 수 있는 범위");
-    doc_add_bullet(d, ST_NORMAL, 2, "단일 명령 또는 파이프 1개 / <, >, >> 파일 연결");
-    doc_add_bullet(d, ST_NORMAL, 2, "따옴표, 와일드카드 *, 변수 $, ;, && 등은 지원하지 않습니다.");
-    doc_add_bullet(d, ST_NORMAL, 2, "명령 실행 중 키보드 입력을 넘기지 않습니다. 파일을 지정하세요.");
-    doc_add_bullet(d, ST_NORMAL, 2, "파일 변경은 되돌릴 수 없습니다. 연습 파일을 사용하세요.");
+    doc_add_bullet(d, ST_NORMAL, 2, "등록된 명령과 옵션을 지원합니다. 명령 한 줄은 UTF-8 256바이트, 명령 하나는 이름을 포함해 16단어까지입니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "단일 명령 또는 파이프 1개를 지원합니다. 첫 명령의 <는 파일에서 읽고 마지막 명령의 > 또는 >>는 파일로 씁니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "따옴표, 공백이 포함된 파일명, 와일드카드 *, 변수 $, ;, && 등은 지원하지 않습니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, ">는 기존 내용을 덮어쓰고 >>는 덧붙입니다. 파일 변경은 되돌릴 수 없으니 연습 파일을 사용하세요.");
+    doc_add_bullet(d, ST_NORMAL, 2, "실행 중 키보드는 명령의 표준 입력으로 전달되지 않습니다. <가 없으면 첫 명령의 표준 입력은 /dev/null입니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "기본 실행 시간 제한은 10초입니다. 실행 중 [중지], Esc 또는 Ctrl+C로 멈출 수 있습니다.");
     doc_blank(d);
     doc_add(d, ST_DIM, "마우스로 터미널 텍스트를 선택하려면 Shift를 누른 채 드래그해 보세요.");
     doc_add(d, ST_DIM, "실제 한글 입력 전환은 Ubuntu의 입력기 설정을 따릅니다.");

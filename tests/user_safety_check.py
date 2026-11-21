@@ -19,8 +19,10 @@ def reopen(t,w):
  detail(t,'단어 수');t.click('[ 실행 준비 ]');analyze(t,'wc -w fruits.txt');t.click('2 설명');t.click('[ 옵션 선택 ]');t.click('[ 명령 확인 ]');t.expect('명령> wc -w fruits.txt')
 def duplicate(t,w):
  analyze(t,'cut -f 1 -f 2 scores.txt');detail(t,'cut');t.click('[ 옵션 선택 ]');assert '가져올 수 없습니다' in t.text();t.click('3 구성/실행');t.expect('명령> cut -f 1 -f 2 scores.txt')
-def tutorial(t,w):
- detail(t,'grep');t.click('[ 실행 준비 ]');analyze(t,'grep zzz input.txt');t.click('[ 실행하기 ]');t.expect('일치하는 줄이 없습니다');assert '4/4' not in t.text();assert '오류를 보고' not in t.text()
+def no_match(t,w):
+ t.click('[?] 도움말');t.send('g')
+ detail(t,'grep');t.click('[ 실행 준비 ]');analyze(t,'grep zzz input.txt');t.click('[ 실행하기 ]');t.expect('일치하는 줄이 없습니다')
+ t.expect('실행 결과를 확인한 뒤 [연결 원리]를 누르세요.')
 def stale(t,w):
  analyze(t,'cat input.txt');t.click('[ 실행하기 ]');t.click('[ 수정 ]');t.send('\x15pwd');assert 'apple' not in t.text();t.expect('입력이 바뀌었습니다')
 def failure(t,w):
@@ -30,7 +32,7 @@ def value(t,w):
 def preview(t,w):
  detail(t,'head');t.click('[ 옵션 선택 ]');t.click('파일/인자>');t.send('\x15'+'a'*120+' END\r');t.resize(80,24);t.expect('...')
 failed=0
-for name,fn in [(f.__name__,f) for f in (paste,modal_paste_quit,race,reopen,duplicate,tutorial,stale,failure,value,preview)]:
+for name,fn in [(f.__name__,f) for f in (paste,modal_paste_quit,race,reopen,duplicate,no_match,stale,failure,value,preview)]:
  if len(sys.argv)>1 and name not in sys.argv[1:]:continue
  with tempfile.TemporaryDirectory(prefix='esr-safety-') as wd:
   w=pathlib.Path(wd)

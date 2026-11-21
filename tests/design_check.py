@@ -13,20 +13,26 @@ def tool_edges():
             assert t.locate('줄 수 세기')[1] == t.locate('예시 작업')[1] + 2
             right = 79 - edge
             for label, left, end, row in [('종료', right - 9, right, 1),
-                                          ('화면 이동', right - 25, right - 11, 1),
-                                          ('건너뛰기', right - 14, right, 18)]:
+                                          ('화면 이동', right - 25, right - 11, 1)]:
                 x, y = t.locate(label)
                 assert y == row and x == left + (end - left + 1 - width(label)) // 2
-                if label != '건너뛰기': assert '┌' in rows[y-1] and '┘' in rows[y+1]
-            t.mouse(right + 1, 17)
-            t.expect('건너뛰기')
+                assert '┌' in rows[y-1] and '┘' in rows[y+1]
+            help_label = '[?] 도움말'
+            x, y = t.locate(help_label)
+            assert y == 23 and x + width(help_label) == right
+            t.mouse(right + 1, y)
+            assert ' 도움말 ─' not in t.text()
+            t.mouse(right, y)
+            t.expect(' 도움말 ─')
+            t.click('화면별 안내 켜기')
+            t.expect('[숨김]')
             t.mouse(right, 18)
-            assert '건너뛰기' not in t.text()
+            assert '[숨김]' not in t.text()
             t.mouse(right - 25, 0)
             t.expect('4 연결 원리')
             t.mouse(right, 2)
             t.confirm_exit()
-            print('PASS header and tutorial button boundaries at 80x24')
+            print('PASS header, help and hide button boundaries at 80x24')
         finally: t.close()
 
 def resize_and_focus():
