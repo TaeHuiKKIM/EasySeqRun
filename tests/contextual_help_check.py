@@ -40,7 +40,8 @@ def aligned_help(t):
     x, y = t.locate(HELP)
     primary = rows[-4]
     assert y == len(rows) - 2
-    assert x + width(HELP) == width(primary[:primary.rindex('│')])
+    edge = max(primary.rfind('│'), primary.rfind('▌'))
+    assert edge >= 0 and x + width(HELP) == width(primary[:edge])
     return x, y
 
 

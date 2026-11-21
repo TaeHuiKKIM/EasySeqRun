@@ -37,25 +37,30 @@ def check_highlight(t, *buttons):
                     if bg == 209: warm.update((x + n, y) for n in range(w))
                     x += w
     expected = set()
+    expected_edges = set()
     rows = t.text().splitlines()
     for label, button_width in buttons:
         for y, row in enumerate(rows):
             if label not in row or y == 0:
                 continue
             left = width(row[:row.rindex(label)]) - (button_width - width(label)) // 2
-            if cells.get((left, y - 1)) == (209, None, '┌'):
+            if cells.get((left, y - 1)) == (209, None, '▗'):
                 break
         else:
             raise AssertionError(f'No orange outline for {label!r}\n{t.text()}')
         right = left + button_width - 1
-        outline = [(left, y - 1, '┌'), (right, y - 1, '┐'),
-                   (left, y + 1, '└'), (right, y + 1, '┘'),
-                   (left, y, '│'), (right, y, '│')]
-        outline += [(x, row, '─') for row in (y - 1, y + 1) for x in range(left + 1, right)]
-        for x, row, glyph in outline:
+        edges = [(left, y - 1, '▗'), (right, y - 1, '▖'),
+                 (left, y + 1, '▝'), (right, y + 1, '▘'),
+                 (left, y, '▐'), (right, y, '▌')]
+        edges += [(x, row, glyph) for row, glyph in ((y - 1, '▄'), (y + 1, '▀'))
+                  for x in range(left + 1, right)]
+        for x, row, glyph in edges:
             assert cells[x, row] == (209, None, glyph), (label, x, row, cells[x, row])
+            expected_edges.add((x, row))
         expected.update((x, y) for x in range(left + 1, right))
     assert warm == expected, (warm - expected, expected - warm)
+    actual_edges = {pos for pos, (fg, _, ch) in cells.items() if fg == 209 and ch in '▄▀▐▌▗▖▝▘'}
+    assert actual_edges == expected_edges, (actual_edges - expected_edges, expected_edges - actual_edges)
 
 def run():
     with tempfile.TemporaryDirectory(prefix='esr-gui-') as work:

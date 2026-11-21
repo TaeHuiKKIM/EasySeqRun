@@ -281,18 +281,32 @@ static int draw_button(int y, int x, const char *label, Action action, int prima
     if (fixed_width > width) width = fixed_width;
     if (x + width > COLS - 1 || nhits >= (int)(sizeof hits / sizeof hits[0]))
         return x;
-    attr_t a = primary ? (A_BOLD | (has_colors() ? COLOR_PAIR(CP_ACTIVE) : A_REVERSE))
-                       : (has_colors() ? COLOR_PAIR(CP_INPUT) : A_NORMAL);
-    /* Border glyphs use the default background so their outer halves stay clear. */
-    attrset(A_NORMAL);
+    int color = has_colors();
+    attr_t a = primary ? (A_BOLD | (color ? COLOR_PAIR(CP_ACTIVE) : A_REVERSE))
+                       : (color ? COLOR_PAIR(CP_INPUT) : A_NORMAL);
+    int filled = primary && color && action != ACT_DISABLED;
+    int half_cells = filled && wcswidth(L"▄▀▐▌▗▖▝▘", 8) == 8;
+    attrset(filled && !half_cells ? a : A_NORMAL);
     for (int row = 0; row < 3; row++) mvhline(y + row, x, ' ', width);
-    attr_t border = primary ? (has_colors() ? COLOR_PAIR(CP_TITLE) : A_NORMAL) : chrome_attr();
-    attrset(action == ACT_DISABLED ? (style_attr(ST_DIM) | A_DIM) : border);
-    mvhline_set(y, x + 1, WACS_HLINE, width - 2);
-    mvhline_set(y + 2, x + 1, WACS_HLINE, width - 2);
-    mvadd_wch(y, x, WACS_ULCORNER); mvadd_wch(y, x + width - 1, WACS_URCORNER);
-    mvadd_wch(y + 2, x, WACS_LLCORNER); mvadd_wch(y + 2, x + width - 1, WACS_LRCORNER);
-    mvadd_wch(y + 1, x, WACS_VLINE); mvadd_wch(y + 1, x + width - 1, WACS_VLINE);
+    if (half_cells) {
+        /* Fill the inner halves of edge cells and the inner quarter of each corner. */
+        attrset(COLOR_PAIR(CP_TITLE));
+        int right = x + width - 1;
+        for (int col = x + 1; col < right; col++) {
+            mvaddnwstr(y, col, L"▄", 1);
+            mvaddnwstr(y + 2, col, L"▀", 1);
+        }
+        mvaddnwstr(y, x, L"▗", 1);     mvaddnwstr(y, right, L"▖", 1);
+        mvaddnwstr(y + 1, x, L"▐", 1); mvaddnwstr(y + 1, right, L"▌", 1);
+        mvaddnwstr(y + 2, x, L"▝", 1); mvaddnwstr(y + 2, right, L"▘", 1);
+    } else if (!filled) {
+        attrset(action == ACT_DISABLED ? (style_attr(ST_DIM) | A_DIM) : primary ? A_NORMAL : chrome_attr());
+        mvhline_set(y, x + 1, WACS_HLINE, width - 2);
+        mvhline_set(y + 2, x + 1, WACS_HLINE, width - 2);
+        mvadd_wch(y, x, WACS_ULCORNER); mvadd_wch(y, x + width - 1, WACS_URCORNER);
+        mvadd_wch(y + 2, x, WACS_LLCORNER); mvadd_wch(y + 2, x + width - 1, WACS_LRCORNER);
+        mvadd_wch(y + 1, x, WACS_VLINE); mvadd_wch(y + 1, x + width - 1, WACS_VLINE);
+    }
     attrset(action == ACT_DISABLED ? (style_attr(ST_DIM) | A_DIM) : a);
     mvhline(y + 1, x + 1, ' ', width - 2);
     put_clipped(y + 1, x + (width - display_width(label)) / 2, label, width - 2);
