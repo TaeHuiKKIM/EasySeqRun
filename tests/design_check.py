@@ -19,10 +19,10 @@ def tool_edges():
                 assert '┌' in rows[y-1] and '┘' in rows[y+1]
             help_label = '[?] 도움말'
             x, y = t.locate(help_label)
-            assert y == 22 and x + width(help_label) == right - 2
-            t.mouse(right - 1, y)
+            assert y == 22 and x + width(help_label) == right
+            t.mouse(right + 1, y)
             assert ' 도움말 ─' not in t.text()
-            t.mouse(right - 2, y)
+            t.mouse(right, y)
             t.expect(' 도움말 ─')
             t.click('화면별 안내 켜기')
             hide_x, hide_y = t.locate('[숨김]')

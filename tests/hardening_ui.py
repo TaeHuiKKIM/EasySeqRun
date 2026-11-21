@@ -58,7 +58,7 @@ def f07(t,w):
  text=t.text();assert 'cat input.txt | wc -l' not in text,'F07 old pipeline still shown beside new input'
  assert '입력이 바뀌었습니다' in text,'F07 missing stale-analysis notice'
  t.send('o');assert 'cat input.txt | wc -l' not in t.text()
- t.click('결과로');t.send('\r');t.click('4 연결 원리');t.expect('│ pwd │')
+ t.click('[ 결과 ]');t.send('\r');t.click('4 연결 원리');t.expect('│ pwd │')
 def f11(t,w):
  t.send('복사\r');t.click('검색어>');t.send('\x15')
  t.expect('예: 줄 수')

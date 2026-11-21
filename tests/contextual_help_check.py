@@ -35,8 +35,17 @@ def popup_frame(t, title):
     return left, top, right, bottom
 
 
+def aligned_help(t):
+    rows = t.text().splitlines()
+    x, y = t.locate(HELP)
+    primary = rows[-4]
+    assert y == len(rows) - 2
+    assert x + width(HELP) == width(primary[:primary.rindex('│')])
+    return x, y
+
+
 def check_workflow(t):
-    footer = t.locate(HELP)
+    footer = aligned_help(t)
     assert footer[1] == 22
     gray_row = t.tmux('capture-pane', '-pe', '-t', t.name).splitlines()[footer[1]]
     assert re.search(r'\x1b\[[0-9;]*48;5;238[;m].*\[\?\] 도움말', gray_row), gray_row
@@ -58,6 +67,16 @@ def check_workflow(t):
     top = t.text()
     assert '기본 사용 방법' not in top
     assert top.splitlines()[-1].strip() == '', 'Help drew text outside the modal'
+    rows = top.splitlines()
+    heading = next(i for i, row in enumerate(rows) if row.strip(' │') == '마우스')
+    assert rows[heading - 1].strip(' │') == ''
+    assert '단축키를 사용하세요.' in rows[heading - 2]
+    assert '탭 클릭:' in rows[heading + 1]
+    assert '검색 결과 클릭:' in rows[heading + 2]
+    color_rows = t.tmux('capture-pane', '-pe', '-t', t.name).splitlines()
+    prefix = color_rows[heading].split('마우스', 1)[0]
+    codes = re.findall(r'\x1b\[([0-9;]+)m', prefix)
+    assert {'1', '4'} <= {part for code in codes for part in code.split(';')}, prefix
     t.mouse(12, 7, button=65)
     assert top != t.text(), 'Help wheel should scroll'
     t.send('\x1bOF')
@@ -70,20 +89,25 @@ def check_workflow(t):
     t.click(HELP)
     t.click('화면별 안내 켜기')
     hint(t, SEARCH)
-    t.send('없는검색어\r')
+    t.send('줄')
+    t.tmux('send-keys', '-t', t.name, 'Down')
+    hint(t, '[선택한 항목 열기]를 눌러 명령 설명을 확인하세요.')
+    t.expect('선택한 항목 열기')
+    t.send('\x15없는검색어\r')
     hint(t, '검색어를 바꾸거나 [전체 명령 보기]를 누르세요.')
     t.click('검색어>')
     t.send('\x15줄 수\r')
     hint(t, RESULTS)
-    assert t.locate(HELP) == footer
+    assert aligned_help(t) == footer
     t.click('4 연결 원리')
-    hint(t, '[결과로] 돌아가 실행할 명령을 확인하세요.')
+    hint(t, '[결과]로 돌아가 실행할 명령을 확인하세요.')
+    assert re.search(r'│\s+결과\s+│', t.text().splitlines()[1])
     t.click('1 찾기')
     hint(t, RESULTS)
 
     t.click('[ 설명 읽기 ]')
     hint(t, DETAIL)
-    assert t.locate(HELP) == footer
+    assert aligned_help(t) == footer
     t.click('[ 설명 펼치기 ]')
     t.expect('설명 접기')
     t.send('\x1b[6~')
@@ -98,13 +122,13 @@ def check_workflow(t):
     t.expect('명령> wc -l input.txt')
     hint(t, EXECUTE)
     assert '[실행 결과]' not in t.text(), 'Guide must not execute the command'
-    assert t.locate(HELP) == footer
+    assert aligned_help(t) == footer
     t.click('[ 실행하기 ]')
     t.expect('실행을 마쳤습니다')
     hint(t, FINISHED)
     t.click('[ 연결 원리 ]')
     hint(t, FLOW)
-    assert t.locate(HELP) == footer
+    assert aligned_help(t) == footer
     t.snapshot('contextual-help-flow-80x24')
     t.click('[숨김]')
     assert HIDE not in t.text()
@@ -118,7 +142,7 @@ def check_workflow(t):
     t.click('화면별 안내 끄기')
     assert HIDE not in t.text()
     t.resize(120, 32)
-    assert t.locate(HELP)[1] == 30
+    assert aligned_help(t)[1] == 30
     assert HIDE not in t.text()
     print('PASS state-based search, detail, execution and flow hints; hide and re-enable')
 

@@ -718,8 +718,8 @@ static void draw_region(const Doc *d, int *scroll, int selected, int left, int t
             break;
         const DocLine *dl = &d->lines[v[k].line];
         attr_t attr = style_attr(dl->style);
-        if (app.screen == SCR_DETAIL && !app.show_help && !app.overlay && !app.picker &&
-            (dl->style == ST_TITLE || dl->style == ST_LABEL || dl->style == ST_STATIC))
+        if ((dl->style == ST_TITLE || dl->style == ST_LABEL || dl->style == ST_STATIC) &&
+            (d == &app.help || (app.screen == SCR_DETAIL && !app.show_help && !app.overlay && !app.picker)))
             attr |= A_BOLD | A_UNDERLINE;
         int is_selected = selected >= 0 && dl->select_id == selected;
         if (is_selected)
@@ -1112,7 +1112,7 @@ static const char *context_hint(void)
         if (app.searched)
             return app.nitems ? "명령을 선택하고 [설명 읽기]를 누르세요."
                               : "검색어를 바꾸거나 [전체 명령 보기]를 누르세요.";
-        if (app.suggestion_selected >= 0) return "[선택한 항목 열기]로 추천 검색어를 확인하세요.";
+        if (app.suggestion_selected >= 0) return "[선택한 항목 열기]를 눌러 명령 설명을 확인하세요.";
         if (app.nsuggestions) return "추천 검색어를 고르거나 [명령어 찾기]를 누르세요.";
         return "검색어를 확인하고 [명령어 찾기]를 누르세요.";
     case SCR_DETAIL:
@@ -1130,7 +1130,7 @@ static const char *context_hint(void)
         }
     case SCR_FLOW:
         return analysis_matches_input() && app.an.can_run ? "박스를 따라 입력부터 출력까지 확인하세요."
-                                                           : "[결과로] 돌아가 실행할 명령을 확인하세요.";
+                                                           : "[결과]로 돌아가 실행할 명령을 확인하세요.";
     default:
         return "";
     }
@@ -1211,7 +1211,7 @@ static void render(void)
     } else {
         int title_x = left;
         if (app.screen != SCR_SEARCH)
-            title_x = draw_button(0, left, app.screen == SCR_FLOW ? "결과로" : app.screen == SCR_DETAIL && app.return_catalog ? "목록으로" :
+            title_x = draw_button(0, left, app.screen == SCR_FLOW ? "결과" : app.screen == SCR_DETAIL && app.return_catalog ? "목록으로" :
                                   app.screen == SCR_RUN && app.run_from_detail ? "설명으로" : "찾기로",
                                   ACT_BACK, 0, 10) + 1;
         attrset(style_attr(ST_TITLE));
@@ -1343,7 +1343,7 @@ static void render(void)
     if (!app.show_help && !app.overlay && !app.picker && !app.running) {
         const char *label = "[?] 도움말";
         int help_width = display_width(label) + 2;
-        int help_x = left + width - TEXT_INSET - help_width;
+        int help_x = left + width - help_width;
         draw_inline_control(LINES - 2, help_x, help_width, label, ACT_HELP,
                             has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE);
         if (display_width(app.msg) > help_x - left - TEXT_INSET)
@@ -2410,7 +2410,6 @@ int ui_main(const CommandDB *db, const AllowList *al, int timeout_sec)
     doc_init(&app.picker_doc);
     doc_init(&app.help);
     view_tui_help(&app.help, db);
-    space_paragraphs(&app.help);
     app.follow_selection = 1;
     app.screen = SCR_SEARCH;
     app.suggestion_selected = -1;
