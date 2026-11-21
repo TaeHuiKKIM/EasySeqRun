@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Fixed GUI shell, modal safety, and bounded highlight regression."""
+import os
 import tempfile
 import re
-from mouse_check import width
 from mouse_check import Terminal, width
 
-def check_highlight(t):
+def check_highlight(t, *buttons):
     # Inspect real terminal SGR backgrounds, not implementation constants.
     raw = t.tmux('capture-pane', '-p', '-e', '-t', t.name).splitlines()
     bg = None
     fg = None
     cells = {}
-    warm = []
+    warm = set()
     for y, line in enumerate(raw):
         x = 0
         for part in re.split(r'(\x1b\[[0-9;]*m)', line):
@@ -23,6 +23,7 @@ def check_highlight(t):
                     if c == 0: bg = None; fg = None
                     elif c == 49: bg = None
                     elif c == 39: fg = None
+                    elif 30 <= c <= 37: fg = c - 30
                     elif c == 38 and i + 2 < len(codes) and codes[i+1] == 5:
                         fg = codes[i+2]; i += 2
                     elif c == 48 and i + 2 < len(codes) and codes[i+1] == 5:
@@ -32,17 +33,29 @@ def check_highlight(t):
             else:
                 for ch in part:
                     w = width(ch)
-                    for n in range(w): cells[x+n, y] = (fg, bg)
-                    if bg == 209: warm.extend((x + n, y) for n in range(w))
+                    for n in range(w): cells[x+n, y] = (fg, bg, ch)
+                    if bg == 209: warm.update((x + n, y) for n in range(w))
                     x += w
-    label_y = len(raw) - 4
-    row = t.text().splitlines()[label_y]
-    label_x = width(row[:row.rindex('설명 읽기')])
-    left = label_x - (20 - width('설명 읽기')) // 2
-    assert cells[left, label_y-1][1] == 209, 'Primary border and surface must be continuous'
-    assert '전체 명령 보기' not in t.text().splitlines()[-4], 'Result footer should focus on opening the selection'
-    assert warm, 'Primary action has no highlight'
-    assert all(left <= x < left + 20 and label_y-1 <= y <= label_y+1 for x,y in warm), warm
+    expected = set()
+    rows = t.text().splitlines()
+    for label, button_width in buttons:
+        for y, row in enumerate(rows):
+            if label not in row or y == 0:
+                continue
+            left = width(row[:row.rindex(label)]) - (button_width - width(label)) // 2
+            if cells.get((left, y - 1)) == (209, None, '┌'):
+                break
+        else:
+            raise AssertionError(f'No orange outline for {label!r}\n{t.text()}')
+        right = left + button_width - 1
+        outline = [(left, y - 1, '┌'), (right, y - 1, '┐'),
+                   (left, y + 1, '└'), (right, y + 1, '┘'),
+                   (left, y, '│'), (right, y, '│')]
+        outline += [(x, row, '─') for row in (y - 1, y + 1) for x in range(left + 1, right)]
+        for x, row, glyph in outline:
+            assert cells[x, row] == (209, None, glyph), (label, x, row, cells[x, row])
+        expected.update((x, y) for x in range(left + 1, right))
+    assert warm == expected, (warm - expected, expected - warm)
 
 def run():
     with tempfile.TemporaryDirectory(prefix='esr-gui-') as work:
@@ -53,7 +66,14 @@ def run():
             assert '3 구성/실행' not in home
             assert not any(word in home for word in ['어떤 작업', '바로 시작하기', '사용 순서'])
             assert home.splitlines()[-2].rstrip().endswith('[?] 도움말')
-            print('PASS home reserves the footer for the help control')
+            check_highlight(t, ('줄 수 세기 열기', 20))
+            t.click('화면 이동')
+            check_highlight(t, ('1 찾기', 18), ('줄 수 세기 열기', 20))
+            t.click('1 찾기')
+            t.click('[ 전체 명령 보기 ]')
+            check_highlight(t, ('설명 읽기', 20))
+            t.click('×')
+            print('PASS home, navigation and catalog use bounded highlights')
             def footer_pos(label):
                 rows = t.text().splitlines()
                 row = rows[-4]
@@ -61,20 +81,30 @@ def run():
             quit_pos = t.locate('종료')
             t.click('3 구성/실행')
             assert t.locate('종료') == quit_pos, 'Quit button moved between pages'
-            t.open_help()
+            os.mkfifo(os.path.join(work, 'wait.fifo'))
+            t.click('명령>'); t.send('cat wait.fifo\r')
+            check_highlight(t, ('실행하기', 20))
+            t.click('[ 실행하기 ]')
+            check_highlight(t, ('중지', 20))
+            t.click('[ 중지 ]')
+            t.expect('실행을 중지했습니다.')
+            t.click('[?] 도움말')
             t.expect('도움말')
             assert ' 도움말 ─' in t.text(), 'Help is not a closeable popup'
             t.click('1 찾기')
             assert ' 도움말 ─' in t.text(), 'Background navigation dismissed popup'
+            check_highlight(t, ('닫기', 20))
             t.snapshot('gui-help-100x30')
             t.click('[ 닫기 ]')
             t.click('1 찾기')
             t.click('검색어>'); t.send('복사\r')
             assert t.locate('종료') == quit_pos, 'Quit moved after search'
             t.snapshot('gui-search-100x30')
-            check_highlight(t)
-            print('PASS primary color confined to button interior')
+            check_highlight(t, ('설명 읽기', 20))
+            assert '전체 명령 보기' not in t.text().splitlines()[-4]
+            print('PASS primary color and outline stay within the search button')
             t.click('[ 설명 읽기 ]')
+            check_highlight(t, ('실행 준비', 20))
             t.click('[ 설명 펼치기 ]')
             t.send('\x1bOF')  # xterm application-mode End, matching the PTY TERM
             assert '프로그램 사용 안내' not in t.text()
@@ -104,6 +134,7 @@ def run():
             t.resize(80, 24)
             t.open_help()
             t.expect(' 도움말 ─')
+            check_highlight(t, ('닫기', 20))
             t.snapshot('gui-help-80x24')
             t.click('[ 닫기 ]')
             print('PASS popup paging in tall terminal and 80x24 close')

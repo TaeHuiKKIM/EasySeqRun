@@ -1,6 +1,7 @@
 """Actual terminal design journeys; no user files or network."""
 import pathlib, tempfile, shutil, sys
 from mouse_check import Terminal, ROOT, width
+from gui_check import check_highlight
 
 def tool_edges():
     with tempfile.TemporaryDirectory(prefix='esr-layout-') as work:
@@ -99,7 +100,12 @@ def result_keys():
             t.click('3 구성/실행'); t.click('명령>'); t.send('\x15cat missing.txt\r')
             t.send('\r'); t.expect('명령 고치기')
             t.send('\r'); t.send('\x15pwd\r'); t.expect('실행하기')
-            print('PASS Enter opens the diagram on success and edits the command after failure')
+            t.click('명령>'); t.send('\x15echo hi > output.txt\r')
+            t.click('[ 실행하기 ]'); t.expect('실행할까요?')
+            check_highlight(t, ('취소', 20))
+            t.click('[ 취소 ]')
+            assert not pathlib.Path(work, 'output.txt').exists()
+            print('PASS Enter on success and failure, confirmation highlight and cancel')
         finally: t.close()
 
 def journey(cols, rows):
@@ -119,20 +125,34 @@ def journey(cols, rows):
             assert '/' not in t.text().splitlines()[y].split('│')[0]
             t.mouse(x, y); t.expect('설명 펼치기')
             t.click('[ 옵션 선택 ]')
+            check_highlight(t, ('명령 확인', 20))
             t.click('값:'); t.send('\x152\r')
             t.click('파일/인자>'); t.send('\x15input.txt\r')
             t.click('[ 명령 확인 ]'); t.expect('명령> head -n 2 input.txt')
             assert '실행 판정: 가능' not in t.text()
+            check_highlight(t, ('실행하기', 20))
             t.click('[ 실행하기 ]'); t.expect('FIRST'); t.expect('SECOND')
             assert 'THIRD' not in t.text()
             assert 0 < t.locate('FIRST')[1] - t.locate('명령>')[1] <= 5
-            assert t.locate('실행 기록 펼치기')[1] + 2 == t.locate('FIRST')[1]
+            label = '실행 기록 펼치기'
+            x, y = t.locate(label)
+            assert y == t.locate('명령>')[1] + 2
+            separator = t.text().splitlines()[y - 1]
+            assert '────' in separator and label not in separator
+            assert y + 2 == t.locate('FIRST')[1]
             assert '종료 코드' not in t.text(), 'Detailed status should be collapsed'
-            t.click('실행 기록 펼치기'); t.expect('종료 코드 0 (성공)')
+            left = x - (19 - width(label)) // 2
+            t.mouse(left, y - 1); t.expect(label)
+            t.mouse(left, y); t.expect('종료 코드 0 (성공)')
+            t.send('\x1bOF')
+            assert t.locate('실행 기록 접기')[1] == y
             t.resize(60, 15); t.expect('터미널이 작습니다')
             t.resize(cols, rows); t.expect('종료 코드 0 (성공)')
+            assert t.locate('실행 기록 접기')[1] == y
             t.send('\x03'); t.expect('프로그램을 종료할까요?')
+            check_highlight(t, ('계속 사용', 16))
             t.send('\r'); t.expect('종료 코드 0 (성공)')
+            t.mouse(left + 18, y); t.expect(label)
             t.click('다시 찾기'); t.expect('검색어>')
             t.send('복'); t.expect('복사')
             t.click('[ 종료 ]'); t.expect('프로그램을 종료할까요?')

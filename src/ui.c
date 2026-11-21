@@ -38,7 +38,7 @@
 #define KEY_CTRL_C 3
 #define KEY_CTRL_U 21
 #define INPUT_TIMEOUT_MS 250   /* 종료 시그널 확인 주기 */
-#define CONTENT_TOP (app.screen == SCR_DETAIL ? 9 : app.screen == SCR_RUN ? 5 : LINES >= 28 ? 7 : 6)
+#define CONTENT_TOP (app.screen == SCR_DETAIL ? 9 : app.screen == SCR_RUN ? 5 + show_run_record() : LINES >= 28 ? 7 : 6)
 #define FOOTER_ROWS 5
 #define MIN_WRAP_TEXT 24       /* 접힌 줄에 남길 최소 글자 칸 */
 
@@ -283,10 +283,11 @@ static int draw_button(int y, int x, const char *label, Action action, int prima
         return x;
     attr_t a = primary ? (A_BOLD | (has_colors() ? COLOR_PAIR(CP_ACTIVE) : A_REVERSE))
                        : (has_colors() ? COLOR_PAIR(CP_INPUT) : A_NORMAL);
-    /* Explicitly paint every cell, then reset attributes before adjacent UI. */
-    attrset(primary ? a : A_NORMAL);
+    /* Border glyphs use the default background so their outer halves stay clear. */
+    attrset(A_NORMAL);
     for (int row = 0; row < 3; row++) mvhline(y + row, x, ' ', width);
-    attrset(action == ACT_DISABLED ? (style_attr(ST_DIM) | A_DIM) : primary ? a : chrome_attr());
+    attr_t border = primary ? (has_colors() ? COLOR_PAIR(CP_TITLE) : A_NORMAL) : chrome_attr();
+    attrset(action == ACT_DISABLED ? (style_attr(ST_DIM) | A_DIM) : border);
     mvhline_set(y, x + 1, WACS_HLINE, width - 2);
     mvhline_set(y + 2, x + 1, WACS_HLINE, width - 2);
     mvadd_wch(y, x, WACS_ULCORNER); mvadd_wch(y, x + width - 1, WACS_URCORNER);
@@ -384,6 +385,12 @@ static int analysis_matches_input(void)
     char now[MAX_INPUT_BYTES * 4];
     wide_to_utf8(app.cmdline.buf, app.cmdline.len, now, sizeof now);
     return app.analyzed && strcmp(now, app.an.input) == 0;
+}
+
+static int show_run_record(void)
+{
+    return app.screen == SCR_RUN && !app.editing[SCR_RUN] &&
+           run_matches_analysis() && analysis_matches_input();
 }
 
 static Action run_action(void)
@@ -1293,7 +1300,6 @@ static void render(void)
     char status[256];
     snprintf(status, sizeof status, " ");
     int st_style = ST_DIM;
-    int show_record = 0;
     if (app.screen == SCR_RUN && !app.overlay && !app.show_help) {
         char now[MAX_INPUT_BYTES * 4];
         current_cmdline_utf8(now, sizeof now);
@@ -1303,7 +1309,6 @@ static void render(void)
             snprintf(status, sizeof status, " 입력이 바뀜: Enter로 다시 분석 ");
             st_style = ST_WARN;
         } else if (run_matches_analysis()) {
-            show_record = !app.editing[SCR_RUN];
             int ok = view_run_ok(&app.an, &app.run);
             const char *state = app.run.cancelled ? "실행 중지" : app.run.timed_out ? "시간 초과" :
                                 ok ? "실행 완료" : "실행 실패";
@@ -1320,10 +1325,10 @@ static void render(void)
     attron(style_attr(st_style) | A_BOLD);
     int sw = put_clipped(4, left, status, width);
     attroff(style_attr(st_style) | A_BOLD);
-    if (show_record) {
-        draw_inline_control(4, left + sw + 1, 19, app.result_more ? "실행 기록 접기" : "실행 기록 펼치기",
+    if (show_run_record() && !app.overlay && !app.show_help && !app.picker) {
+        draw_inline_control(CONTENT_TOP - 1, left + TEXT_INSET, 19,
+                            app.result_more ? "실행 기록 접기" : "실행 기록 펼치기",
                             ACT_MORE, has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE);
-        sw += 20;
     }
     char pos[96];
     if (total > content_height())

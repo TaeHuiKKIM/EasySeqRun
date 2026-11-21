@@ -54,3 +54,5 @@ AI 초안, 사용자의 피드백, 수정 내용과 검증 결과를 버전별�
 - [도움말 원문 복원과 하단 배치 조정](2026-11-22-help-layout-followup.md) — 기준 `6619c35`, `feat/contextual-help`.
 
 - [도움말 오른쪽 정렬과 기존 안내 서식](2026-11-22-help-alignment-and-format.md) — 기준 `61be3f4`, `feat/contextual-help`.
+
+- [실행 기록 위치와 강조 버튼 배경 경계](2026-11-22-layout-fix.md) — 기준 `e012a25`, `ui/layout-fix`.
