@@ -21,7 +21,6 @@
 
 #include <curses.h>
 #include <limits.h>
-#include <fcntl.h>
 #include <errno.h>
 #include <sys/stat.h>
 #include <signal.h>
@@ -83,8 +82,6 @@ typedef struct {
     CommandBuilder builder;
     LineEdit picker_values[MAX_OPTIONS], picker_args;
     char picker_preview[MAX_INPUT_BYTES + 1], picker_error[256];
-    int tutorial_failed;
-    int tutorial_step; /* 0 hidden, 1 search, 2 select, 3 load, 4 run, 5 done */
 
     /* 찾기 */
     LineEdit query;
@@ -130,6 +127,7 @@ typedef struct {
     Doc help;
     int help_scroll;
     int show_help;
+    int show_context_help;
     int overlay_scroll;
     int follow_selection; /* 키보드 선택 이동 때만 선택 항목을 자동으로 따라감 */
     const Doc *overlay;   /* 확인 창처럼 잠깐 내용을 덮어 보여 줄 Doc */
@@ -144,34 +142,20 @@ static int g_curses_active = 0;
 static int paste_active, paste_invalid, paste_length;
 static wchar_t paste_text[MAX_INPUT_BYTES + 1];
 
-/* First-use preference only; no commands or user inputs are stored. */
-static char tutorial_base[PATH_MAX], tutorial_dir[PATH_MAX], tutorial_marker[PATH_MAX];
+/* The existing settings directory stores pinned commands. */
+static char config_base[PATH_MAX], config_dir[PATH_MAX];
 
-static void tutorial_init(void)
+static void config_init(void)
 {
     const char *base = getenv("XDG_CONFIG_HOME");
     const char *home = getenv("HOME");
-    app.tutorial_step = 1;
     if (base && base[0] == '/') {
-        if (snprintf(tutorial_base, sizeof tutorial_base, "%s", base) >= (int)sizeof tutorial_base) return;
+        if (snprintf(config_base, sizeof config_base, "%s", base) >= (int)sizeof config_base) return;
     } else if (home && home[0] == '/') {
-        if (snprintf(tutorial_base, sizeof tutorial_base, "%s/.config", home) >= (int)sizeof tutorial_base) return;
+        if (snprintf(config_base, sizeof config_base, "%s/.config", home) >= (int)sizeof config_base) return;
     } else return;
-    if (snprintf(tutorial_dir, sizeof tutorial_dir, "%s/easyseqrun", tutorial_base) >= (int)sizeof tutorial_dir) return;
-    if (snprintf(tutorial_marker, sizeof tutorial_marker, "%s/tutorial-done", tutorial_dir) >= (int)sizeof tutorial_marker) {
-        tutorial_marker[0] = '\0'; return;
-    }
-    if (access(tutorial_marker, F_OK) == 0) app.tutorial_step = 0;
-}
-
-static void tutorial_remember(void)
-{
-    if (!tutorial_marker[0]) return;
-    if (mkdir(tutorial_base, 0700) < 0 && errno != EEXIST) return;
-    if (mkdir(tutorial_dir, 0700) < 0 && errno != EEXIST) return;
-    /* Never overwrite any existing file, including a symlink. */
-    int fd = open(tutorial_marker, O_WRONLY | O_CREAT | O_EXCL, 0600);
-    if (fd >= 0) { ssize_t n = write(fd, "done\n", 5); (void)n; close(fd); }
+    if (snprintf(config_dir, sizeof config_dir, "%s/easyseqrun", config_base) >= (int)sizeof config_dir)
+        config_dir[0] = '\0';
 }
 
 /* ---------------- 기본 도우미 ---------------- */
@@ -263,7 +247,7 @@ typedef enum {
     ACT_TAB0, ACT_TAB1, ACT_TAB2, ACT_TAB3,
     ACT_SEARCH, ACT_OPEN, ACT_EXAMPLE, ACT_ANALYZE, ACT_RUN,
     ACT_EDIT, ACT_THEORY, ACT_HELP, ACT_CLOSE, ACT_QUIT, ACT_NEW_SEARCH,
-    ACT_CONFIRM, ACT_CANCEL, ACT_MORE, ACT_BACK, ACT_CLEAR_QUERY, ACT_DISABLED, ACT_GUIDE, ACT_GUIDE_CLOSE, ACT_CATALOG, ACT_OPTIONS, ACT_PICK_APPLY, ACT_PICK_CANCEL, ACT_PICK_ARGS,
+    ACT_CONFIRM, ACT_CANCEL, ACT_MORE, ACT_BACK, ACT_CLEAR_QUERY, ACT_DISABLED, ACT_CONTEXT_TOGGLE, ACT_CONTEXT_HIDE, ACT_CATALOG, ACT_OPTIONS, ACT_PICK_APPLY, ACT_PICK_CANCEL, ACT_PICK_ARGS,
     ACT_SCREENS, ACT_FLOW, ACT_PIN, ACT_UNPIN, ACT_STOP, ACT_GUIDED_FILE,
     ACT_SUGGEST0, ACT_SUGGEST_LAST = ACT_SUGGEST0 + MAX_PINNED_COMMANDS + HOME_EXAMPLE_COUNT - 1
 } Action;
@@ -317,9 +301,11 @@ static int draw_button(int y, int x, const char *label, Action action, int prima
 }
 
 /* Compact controls share their painted rectangle with mouse hit testing. */
-static void draw_inline_control(int y, int x, int width, const char *text, Action action)
+static void draw_inline_control(int y, int x, int width, const char *text, Action action, attr_t attr)
 {
-    attrset(has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE);
+    if (nhits >= (int)(sizeof hits / sizeof hits[0]))
+        return;
+    attrset(attr);
     mvhline(y, x, ' ', width);
     put_clipped(y, x + (width - display_width(text)) / 2, text, width);
     attrset(A_NORMAL);
@@ -358,9 +344,9 @@ static int selected_home_pin(void)
 
 static int ensure_pin_directory(void)
 {
-    return tutorial_dir[0] &&
-           (mkdir(tutorial_base, 0700) == 0 || errno == EEXIST) &&
-           (mkdir(tutorial_dir, 0700) == 0 || errno == EEXIST);
+    return config_dir[0] &&
+           (mkdir(config_base, 0700) == 0 || errno == EEXIST) &&
+           (mkdir(config_dir, 0700) == 0 || errno == EEXIST);
 }
 
 static void toggle_pin(void)
@@ -370,7 +356,7 @@ static void toggle_pin(void)
         return;
     }
     int replaced;
-    int rc = pins_toggle_with_replacement(&app.pins, app.db, tutorial_dir, app.detail_index, &replaced);
+    int rc = pins_toggle_with_replacement(&app.pins, app.db, config_dir, app.detail_index, &replaced);
     if (rc < 0) set_msg(ST_BAD, "고정 목록을 저장할 수 없습니다.");
     else {
         if (!app.prior_query.len) app.prior_candidate = -1;
@@ -385,12 +371,28 @@ static void unpin_home_selection(void)
 {
     int command = selected_home_pin();
     if (command < 0) return;
-    if (pins_remove(&app.pins, app.db, tutorial_dir, command) < 0) {
+    if (pins_remove(&app.pins, app.db, config_dir, command) < 0) {
         set_msg(ST_BAD, "고정 목록을 저장할 수 없습니다.");
         return;
     }
     app.suggestion_selected = -1;
     set_msg(ST_OK, "고정을 풀었습니다.");
+}
+
+static int analysis_matches_input(void)
+{
+    char now[MAX_INPUT_BYTES * 4];
+    wide_to_utf8(app.cmdline.buf, app.cmdline.len, now, sizeof now);
+    return app.analyzed && strcmp(now, app.an.input) == 0;
+}
+
+static Action run_action(void)
+{
+    if (app.running) return ACT_STOP;
+    if (app.editing[SCR_RUN] || !analysis_matches_input()) return ACT_ANALYZE;
+    if (run_matches_analysis())
+        return view_run_ok(&app.an, &app.run) ? ACT_FLOW : ACT_EDIT;
+    return app.an.can_run ? ACT_RUN : ACT_EDIT;
 }
 
 static void draw_actions(void)
@@ -419,27 +421,17 @@ static void draw_actions(void)
     case SCR_DETAIL:
         label = "실행 준비"; secondary = ACT_DISABLED; primary = ACT_EXAMPLE;
         break;
-    case SCR_RUN: {
-        char now[MAX_INPUT_BYTES * 4];
-        wide_to_utf8(app.cmdline.buf, app.cmdline.len, now, sizeof now);
-        int analyze = app.editing[SCR_RUN] || !app.analyzed || strcmp(now, app.an.input) != 0;
-        if (analyze) { label = "명령 확인"; primary = ACT_ANALYZE; }
-        else if (app.an.can_run) {
-            label = run_matches_analysis() ? "다시 실행" : "실행하기";
-            primary = ACT_RUN;
-        } else { label = "다시 입력"; primary = ACT_EDIT; }
-        back = "수정"; secondary = ACT_EDIT;
-        if (app.editing[SCR_RUN] || primary == ACT_EDIT) secondary = ACT_DISABLED;
-        if (run_matches_analysis() && !analyze) {
-            if (view_run_ok(&app.an, &app.run)) {
-                label = "연결 원리"; primary = ACT_FLOW;
-            } else {
-                label = "명령 고치기"; primary = ACT_EDIT;
-                secondary = ACT_DISABLED;
-            }
+    case SCR_RUN:
+        primary = run_action();
+        switch (primary) {
+        case ACT_ANALYZE: label = "명령 확인"; break;
+        case ACT_RUN: label = "실행하기"; break;
+        case ACT_FLOW: label = "연결 원리"; break;
+        default: label = run_matches_analysis() ? "명령 고치기" : "다시 입력"; break;
         }
+        back = "수정";
+        secondary = app.editing[SCR_RUN] || primary == ACT_EDIT ? ACT_DISABLED : ACT_EDIT;
         break;
-    }
     case SCR_FLOW:
         label = app.flow_detail ? "그림만 보기" : "프로세스 정보 보기"; primary = ACT_THEORY;
         secondary = ACT_DISABLED;
@@ -461,9 +453,6 @@ static void draw_actions(void)
     if (app.screen == SCR_RUN && run_matches_analysis() && !app.editing[SCR_RUN]) {
         draw_button(y, left + 32, "다시 실행", ACT_RUN, 0, 14);
         if (primary != ACT_FLOW) draw_button(y, left, "연결 원리", ACT_FLOW, 0, 14);
-    }
-    if (app.screen == SCR_DETAIL && app.detail_more) {
-        draw_button(y, left, "사용 안내", ACT_GUIDE, 0, 12);
     }
 }
 
@@ -682,7 +671,7 @@ static VisLine *wrap_doc(const Doc *d, int width, int *count)
     return v;
 }
 
-static int content_height(void) { return LINES - CONTENT_TOP - FOOTER_ROWS - (app.tutorial_step ? 1 : 0); }
+static int content_height(void) { return LINES - CONTENT_TOP - FOOTER_ROWS - app.show_context_help; }
 
 /* 선택된 줄(select_id)의 접힌 줄 번호 */
 static int vis_index_of_select(const Doc *d, const VisLine *v, int nv, int sel)
@@ -729,8 +718,8 @@ static void draw_region(const Doc *d, int *scroll, int selected, int left, int t
             break;
         const DocLine *dl = &d->lines[v[k].line];
         attr_t attr = style_attr(dl->style);
-        if (app.screen == SCR_DETAIL && !app.show_help && !app.overlay && !app.picker &&
-            (dl->style == ST_TITLE || dl->style == ST_LABEL || dl->style == ST_STATIC))
+        if ((dl->style == ST_TITLE || dl->style == ST_LABEL || dl->style == ST_STATIC) &&
+            (d == &app.help || (app.screen == SCR_DETAIL && !app.show_help && !app.overlay && !app.picker)))
             attr |= A_BOLD | A_UNDERLINE;
         int is_selected = selected >= 0 && dl->select_id == selected;
         if (is_selected)
@@ -838,7 +827,7 @@ static void draw_suggestions(void)
         put_clipped(suggestion_top, left + 2, "예시 작업", width - 4);
     int selected = current_suggestion();
     for (int i = 0; i < count; i++) {
-        /* Both groups fit at 80×24, including the tutorial line. */
+        /* Both groups fit at 80×24, including the optional hint. */
         int y = i < pin_count ? CONTENT_TOP + 1 + 2 * i
                 : suggestion_top + 2 - tight + (i - pin_count) * 2;
         int active = i == selected;
@@ -903,18 +892,6 @@ static void rebuild_detail(void)
     else
         view_tui_command(&app.docs[SCR_DETAIL], app.db, app.detail_index, app.al);
     if (!app.detail_more) space_paragraphs(&app.docs[SCR_DETAIL]);
-    else {
-        Doc guide;
-        doc_init(&guide);
-        view_tui_help(&guide, app.db);
-        doc_blank(&app.docs[SCR_DETAIL]);
-        doc_add(&app.docs[SCR_DETAIL], ST_TITLE, "프로그램 사용 안내");
-        for (int i = 0; i < guide.n; i++) {
-            doc_add(&app.docs[SCR_DETAIL], guide.lines[i].style, "%s", guide.lines[i].text);
-            app.docs[SCR_DETAIL].lines[app.docs[SCR_DETAIL].n - 1].cont_indent = guide.lines[i].cont_indent;
-        }
-        doc_free(&guide);
-    }
 }
 
 static int run_matches_analysis(void)
@@ -1005,33 +982,6 @@ static void draw_too_small(void)
         put_clipped(2, 0, "창을 키우면 다시 그립니다. q: 종료", COLS);
 }
 
-static const char *key_help(void)
-{
-    if (app.overlay)
-        return "[y] 실행   [n/Esc] 취소";
-    if (app.show_help)
-        return "휠/방향키 스크롤   ? 또는 Esc: 도움말 닫기";
-    int ed = app.editing[app.screen];
-    switch (app.screen) {
-    case SCR_SEARCH:
-        return ed ? "[입력 중] Enter 검색  Esc 입력 끝  Tab 화면 이동  Ctrl+C 종료"
-                  : "클릭 선택 / 더블클릭 설명  |  휠 스크롤  |  Enter 설명  r 가져오기  / 검색";
-    case SCR_DETAIL:
-        return "휠 스크롤  |  Enter 가져오기  o 설명 펼치기/접기  n/p 다른 명령  Esc 찾기로";
-    case SCR_RUN:
-        if (ed)
-            return "[입력 중] Enter 분석  Esc 입력 끝  Ctrl+U 지우기  Tab 화면 이동";
-        return (app.analyzed && app.an.can_run)
-                   ? "Enter 다음 단계  x 실행  e 고치기  4 연결 원리  위/아래 스크롤  ? 도움말  q 종료"
-                   : "e 고치기  위/아래 스크롤  Esc 찾기로  ? 도움말  q 종료";
-    case SCR_FLOW:
-        return "Enter/d 상세 보기  3 실행 결과로  위/아래 스크롤  Esc 결과로  ? 도움말  q 종료";
-    default:
-        break;
-    }
-    return "";
-}
-
 static void current_cmdline_utf8(char *buf, size_t size)
 {
     wide_to_utf8(app.cmdline.buf, app.cmdline.len, buf, size);
@@ -1091,7 +1041,7 @@ static void draw_popup(void)
     put_clipped(top, left + 3, app.picker == 1 ? " 전체 명령 보기 " : app.picker == 2 ? " 옵션 선택 " : app.overlay ? " 파일 변경 확인 " : " 도움말 ", width - 10);
     /* Use the same Cancel path as Esc for the close box. */
     attrset(A_NORMAL);
-    if (!app.show_help) draw_button(top - 1, left + width - 7, "×", app.picker ? ACT_PICK_CANCEL :
+    draw_button(top - 1, left + width - 7, "×", app.picker ? ACT_PICK_CANCEL :
                 app.overlay ? ACT_CANCEL : ACT_CLOSE, 0, 5);
     int first, last, total;
     app.picker_left = left; app.picker_top = top; app.picker_width = width;
@@ -1146,33 +1096,57 @@ static void draw_popup(void)
     } else if (app.overlay) {
         draw_button(by, left + 3, app.an.plan.out_file[0] ? (app.an.plan.out_append ? "파일에 덧붙이기" : "파일 쓰기") : "파일 변경 실행", ACT_CONFIRM, 0, 14);
         draw_button(by, left + width - 23, "취소", ACT_CANCEL, 1, 20);
-    } else draw_button(by, left + width - 23, "닫기", ACT_CLOSE, 1, 20);
+    } else {
+        draw_button(by, left + 3, app.show_context_help ? "화면별 안내 끄기" : "화면별 안내 켜기",
+                    ACT_CONTEXT_TOGGLE, 0, 20);
+        draw_button(by, left + width - 23, "닫기", ACT_CLOSE, 1, 20);
+    }
     attrset(A_NORMAL);
 }
 
-static void draw_tutorial(void)
+static const char *context_hint(void)
 {
-    if (!app.tutorial_step) return;
-    const char *hint;
-    switch (app.tutorial_step) {
-    case 1: hint = "1/4 검색어를 쓰거나 예시를 골라보세요."; break;
-    case 2: hint = app.screen == SCR_SEARCH ? "2/4 명령을 고르고 [설명 읽기]를 누르세요." : "2/4 검색에서 명령을 골라 보세요."; break;
-    case 3: hint = app.screen == SCR_DETAIL ? "3/4 [실행 준비]을 눌러 가져오세요." : "3/4 설명에서 명령을 확인하세요."; break;
-    case 4:
-        hint = app.screen != SCR_RUN ? "4/4 명령을 가져오세요." :
-               app.editing[SCR_RUN] || !app.analyzed ? "4/4 [명령 확인]을 눌러 확인하세요." :
-               !app.an.can_run || app.tutorial_failed ? "4/4 오류를 보고 명령을 고쳐 보세요." :
-               "4/4 [실행하기]를 누르고 결과를 확인하세요.";
-        break;
-    default: hint = "완료 | 다른 명령도 직접 실행해 보세요."; break;
+    switch (app.screen) {
+    case SCR_SEARCH:
+        if (!app.query.len) return "검색어를 입력하거나 예시 작업을 선택하세요.";
+        if (app.searched)
+            return app.nitems ? "명령을 선택하고 [설명 읽기]를 누르세요."
+                              : "검색어를 바꾸거나 [전체 명령 보기]를 누르세요.";
+        if (app.suggestion_selected >= 0) return "[선택한 항목 열기]를 눌러 명령 설명을 확인하세요.";
+        if (app.nsuggestions) return "추천 검색어를 고르거나 [명령어 찾기]를 누르세요.";
+        return "검색어를 확인하고 [명령어 찾기]를 누르세요.";
+    case SCR_DETAIL:
+        return app.guided_prefix && !app.detail_more ? "파일명을 확인하고 [실행 준비]를 누르세요."
+                                                     : "명령 설명을 확인하고 [실행 준비]를 누르세요.";
+    case SCR_RUN:
+        switch (run_action()) {
+        case ACT_STOP: return "출력을 확인하고 필요하면 [중지]를 누르세요.";
+        case ACT_ANALYZE: return "명령을 입력하거나 수정한 뒤 [명령 확인]을 누르세요.";
+        case ACT_RUN: return "명령을 확인하고 [실행하기]를 누르세요.";
+        case ACT_FLOW: return "실행 결과를 확인한 뒤 [연결 원리]를 누르세요.";
+        default:
+            return run_matches_analysis() ? "실행 결과를 확인하고 [명령 고치기]를 누르세요."
+                                          : "실행할 수 없는 이유를 확인하고 [다시 입력]을 누르세요.";
+        }
+    case SCR_FLOW:
+        return analysis_matches_input() && app.an.can_run ? "박스를 따라 입력부터 출력까지 확인하세요."
+                                                           : "[결과]로 돌아가 실행할 명령을 확인하세요.";
+    default:
+        return "";
     }
+}
+
+static void draw_context_hint(void)
+{
+    if (!app.show_context_help) return;
+    const char *hide = "[숨김]";
+    const int hide_width = display_width(hide) + 2, gap = 2;
     int y = LINES - 6;
-    int left = frame_left(), width = frame_width();
-    attrset(style_attr(ST_DIM));
-    put_clipped(y, left + TEXT_INSET, hint, width - TOOL_WIDTH - 2 * TEXT_INSET);
-    int x = left + width - TOOL_WIDTH;
-    const char *skip = app.tutorial_step == 5 ? "닫기" : "건너뛰기";
-    draw_inline_control(y, x, TOOL_WIDTH, skip, ACT_GUIDE_CLOSE);
+    int x = frame_left() + TEXT_INSET;
+    attr_t muted = style_attr(ST_DIM);
+    attrset(muted);
+    int used = put_clipped(y, x, context_hint(), frame_width() - hide_width - gap - 2 * TEXT_INSET);
+    draw_inline_control(y, x + used + gap, hide_width, hide, ACT_CONTEXT_HIDE, muted);
 }
 
 static void draw_search_preview(void)
@@ -1237,7 +1211,7 @@ static void render(void)
     } else {
         int title_x = left;
         if (app.screen != SCR_SEARCH)
-            title_x = draw_button(0, left, app.screen == SCR_FLOW ? "결과로" : app.screen == SCR_DETAIL && app.return_catalog ? "목록으로" :
+            title_x = draw_button(0, left, app.screen == SCR_FLOW ? "결과" : app.screen == SCR_DETAIL && app.return_catalog ? "목록으로" :
                                   app.screen == SCR_RUN && app.run_from_detail ? "설명으로" : "찾기로",
                                   ACT_BACK, 0, 10) + 1;
         attrset(style_attr(ST_TITLE));
@@ -1347,7 +1321,8 @@ static void render(void)
     int sw = put_clipped(4, left, status, width);
     attroff(style_attr(st_style) | A_BOLD);
     if (show_record) {
-        draw_inline_control(4, left + sw + 1, 19, app.result_more ? "실행 기록 접기" : "실행 기록 펼치기", ACT_MORE);
+        draw_inline_control(4, left + sw + 1, 19, app.result_more ? "실행 기록 접기" : "실행 기록 펼치기",
+                            ACT_MORE, has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE);
         sw += 20;
     }
     char pos[96];
@@ -1361,15 +1336,22 @@ static void render(void)
         put_clipped(4, left + width - pw, pos, pw);
 
     draw_actions();
-    draw_tutorial();
-    /* 메시지와 키 안내 */
-    attron(style_attr(app.msg_style));
-    put_clipped(LINES - 2, left, app.msg, width);
-    attroff(style_attr(app.msg_style));
+    draw_context_hint();
+    /* 긴 상태 메시지는 도움말 버튼과 겹치지 않도록 다음 줄에 둔다. */
+    int msg_y = LINES - 2;
     fill_row(LINES - 1, chrome_attr());
-    attron(chrome_attr());
-    if (app.show_help) put_clipped(LINES - 1, 1, key_help(), COLS - 2);
-    attroff(chrome_attr());
+    if (!app.show_help && !app.overlay && !app.picker && !app.running) {
+        const char *label = "[?] 도움말";
+        int help_width = display_width(label) + 2;
+        int help_x = left + width - help_width;
+        draw_inline_control(LINES - 2, help_x, help_width, label, ACT_HELP,
+                            has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE);
+        if (display_width(app.msg) > help_x - left - TEXT_INSET)
+            msg_y++;
+    }
+    attron(style_attr(app.msg_style));
+    put_clipped(msg_y, left, app.msg, width);
+    attroff(style_attr(app.msg_style));
 
     if (app.overlay || app.show_help || app.picker) draw_popup();
 
@@ -1436,7 +1418,6 @@ static void do_search(void)
         app.scroll[SCR_SEARCH] = 0;
         app.editing[SCR_SEARCH] = 1;
         memset(&app.so, 0, sizeof app.so);
-        if (app.tutorial_step == 2) app.tutorial_step = 1;
         rebuild_search();
         set_msg(ST_WARN, "검색어를 입력하세요. 예: 복사, 줄 수, 정렬");
         return;
@@ -1448,8 +1429,6 @@ static void do_search(void)
     app.scroll[SCR_SEARCH] = 0;
     rebuild_search();
     if (app.nitems > 0) {
-        if (app.tutorial_step == 1) app.tutorial_step = 2;
-        if (app.tutorial_step == 5) app.tutorial_step = 0;
         app.editing[SCR_SEARCH] = 0;
         set_msg(ST_NORMAL, "%s", "");
     } else {
@@ -1473,7 +1452,6 @@ static void choose_suggestion(int index)
         app.guided_prefix = NULL;
         app.detail_cmdline[0] = '\0';
         app.scroll[SCR_DETAIL] = 0;
-        if (app.tutorial_step > 0 && app.tutorial_step < 3) app.tutorial_step = 3;
         rebuild_detail();
         go_screen(SCR_DETAIL);
         return;
@@ -1514,8 +1492,6 @@ static void do_analyze(void)
     char buf[MAX_INPUT_BYTES * 4];
     current_cmdline_utf8(buf, sizeof buf);
     analyze_command(app.db, app.al, buf, &app.an);
-    if (app.an.can_run && app.tutorial_step > 0 && app.tutorial_step < 4) app.tutorial_step = 4;
-    app.tutorial_failed = 0;
     app.analyzed = 1;
     app.detail_cmdline[0] = '\0'; /* analysis now owns the latest edit */
     flushinp(); /* buffered newlines must not become an Execute action */
@@ -1706,8 +1682,13 @@ static int live_run_progress(const RunResult *result, void *context)
                 !(event.bstate & (BUTTON1_CLICKED | BUTTON1_DOUBLE_CLICKED))) continue;
             for (int h = 0; h < nhits; h++) {
                 Hit b = hits[h];
-                if (b.action == ACT_STOP && event.x >= b.x && event.x < b.x + b.width &&
-                    event.y >= b.y && event.y < b.y + b.height) cancel = 1;
+                if (event.x < b.x || event.x >= b.x + b.width ||
+                    event.y < b.y || event.y >= b.y + b.height) continue;
+                if (b.action == ACT_STOP) cancel = 1;
+                else if (b.action == ACT_CONTEXT_HIDE) {
+                    app.show_context_help = 0;
+                    repaint = 1;
+                }
             }
         }
     }
@@ -1763,15 +1744,6 @@ static void do_run(void)
     paste_active = paste_invalid = paste_length = 0;
     app.running = 0;
     app.has_run = 1;
-    if (app.tutorial_step == 4) app.tutorial_failed = 1;
-    if (app.tutorial_step == 4 && !app.run.setup_failed && !app.run.timed_out && !app.run.cancelled) {
-        int success = 1;
-        for (int i = 0; i < app.run.ncmds; i++)
-            if (!app.run.proc[i].exited ||
-                (app.run.proc[i].exit_code != 0 &&
-                 !(app.run.proc[i].exec_check == EXEC_OK && !strcmp(app.an.segs[i].name, "grep") && app.run.proc[i].exit_code == 1))) success = 0;
-        if (success) { app.tutorial_failed = 0; app.tutorial_step = 0; tutorial_remember(); }
-    }
     copy_str(app.run_input, sizeof app.run_input, app.an.input);
     rebuild_run();
     rebuild_flow();
@@ -1899,7 +1871,6 @@ static void picker_apply(void)
         app.guided_prefix = NULL;
         app.detail_more = 0; app.scroll[SCR_DETAIL] = 0;
         app.picker = 0;
-        if (app.tutorial_step > 0 && app.tutorial_step < 3) app.tutorial_step = 3;
         rebuild_detail(); go_screen(SCR_DETAIL);
     } else {
         rebuild_picker();
@@ -1990,6 +1961,18 @@ static void picker_key(int is_fn, wint_t ch)
     else if (app.picker == 2 && !is_fn && ch == 'a') picker_apply();
 }
 
+static void open_help(void)
+{
+    app.show_help = 1;
+    app.help_scroll = 0;
+}
+
+static void toggle_context_help(void)
+{
+    app.show_context_help = !app.show_context_help;
+    app.show_help = 0;
+}
+
 static void handle_mouse(void)
 {
     MEVENT ev;
@@ -2002,10 +1985,8 @@ static void handle_mouse(void)
     if (ev.bstate & BUTTON5_PRESSED) delta = 3;
 #endif
     if (delta) {
-        if (ev.y < CONTENT_TOP || ev.y >= LINES - FOOTER_ROWS)
-            return;
         if (app.show_help) app.help_scroll += delta;
-        else {
+        else if (ev.y >= CONTENT_TOP && ev.y < CONTENT_TOP + content_height()) {
             app.scroll[app.screen] += delta;
             app.follow_selection = 0;
         }
@@ -2019,6 +2000,7 @@ static void handle_mouse(void)
             continue;
         if (app.show_help) {
             if (h.action == ACT_CLOSE) app.show_help = 0;
+            else if (h.action == ACT_CONTEXT_TOGGLE) toggle_context_help();
             return;
         }
         if (h.action >= ACT_TAB0 && h.action <= ACT_TAB3) {
@@ -2036,11 +2018,7 @@ static void handle_mouse(void)
         switch (h.action) {
         case ACT_CATALOG: picker_open(1); break;
         case ACT_OPTIONS: picker_open(2); break;
-        case ACT_GUIDE_CLOSE:
-            app.tutorial_step = 0; tutorial_remember(); rebuild_search(); break;
-        case ACT_GUIDE:
-            app.tutorial_failed = 0; app.tutorial_step = 1; app.editing[SCR_SEARCH] = 1;
-            go_screen(SCR_SEARCH); rebuild_search(); break;
+        case ACT_CONTEXT_HIDE: app.show_context_help = 0; break;
         case ACT_SEARCH: accept_search(); break;
         case ACT_SCREENS: app.show_screens = !app.show_screens; break;
         case ACT_FLOW: go_screen(SCR_FLOW); break;
@@ -2072,7 +2050,7 @@ static void handle_mouse(void)
                 scroll_to_anchor(SCR_RUN);
             }
             break;
-        case ACT_HELP: app.show_help = 1; app.help_scroll = 0; break;
+        case ACT_HELP: open_help(); break;
         case ACT_NEW_SEARCH:
             go_screen(SCR_SEARCH);
             edit_clear(&app.query);
@@ -2172,7 +2150,9 @@ static void handle_key(int is_fn, wint_t ch)
     if (app.picker) { picker_key(is_fn, ch); return; }
 
     if (app.show_help) {
-        if (!is_fn && (ch == '?' || ch == KEY_ESC || ch == 'q'))
+        if (!is_fn && (ch == 'g' || ch == 'G'))
+            toggle_context_help();
+        else if (!is_fn && (ch == '?' || ch == KEY_ESC || ch == 'q' || ch == 'Q'))
             app.show_help = 0;
         else
             scroll_key(&app.help_scroll, is_fn, ch);
@@ -2254,7 +2234,7 @@ static void handle_key(int is_fn, wint_t ch)
         case '2': go_screen(SCR_DETAIL); return;
         case '3': go_screen(SCR_RUN); return;
         case '4': go_screen(SCR_FLOW); return;
-        case '?': app.show_help = 1; app.help_scroll = 0; return;
+        case '?': open_help(); return;
         case 'o': case 'O':
             if (app.screen == SCR_DETAIL) {
                 app.detail_more = !app.detail_more;
@@ -2309,7 +2289,6 @@ static void handle_key(int is_fn, wint_t ch)
                 return;
             }
             if (enter) {
-                if (app.tutorial_step > 0 && app.tutorial_step < 3) app.tutorial_step = 3;
                 app.detail_more = 0;
                 app.guided_prefix = NULL;
                 app.detail_index = app.items[app.selected].cmd_index;
@@ -2420,8 +2399,8 @@ int ui_main(const CommandDB *db, const AllowList *al, int timeout_sec)
 {
     memset(&app, 0, sizeof app);
     app.db = db;
-    tutorial_init();
-    if (tutorial_dir[0]) pins_load(&app.pins, db, tutorial_dir);
+    config_init();
+    if (config_dir[0]) pins_load(&app.pins, db, config_dir);
     app.al = al;
     app.timeout_sec = timeout_sec;
     if (!getcwd(app.cwd, sizeof app.cwd))
@@ -2431,7 +2410,6 @@ int ui_main(const CommandDB *db, const AllowList *al, int timeout_sec)
     doc_init(&app.picker_doc);
     doc_init(&app.help);
     view_tui_help(&app.help, db);
-    space_paragraphs(&app.help);
     app.follow_selection = 1;
     app.screen = SCR_SEARCH;
     app.suggestion_selected = -1;

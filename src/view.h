@@ -47,6 +47,5 @@ void view_result(Doc *d, const CommandDB *db, const Analysis *a, const RunResult
                  const char *cwd);
 /* r 이 NULL이면 실행 기록 없이 그린다. detail이면 일반 원리 상세를 붙인다. */
 void view_flow(Doc *d, const Analysis *a, const RunResult *r, int detail);
-void view_help(Doc *d);
 
 #endif

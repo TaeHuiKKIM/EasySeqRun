@@ -846,39 +846,6 @@ void view_flow(Doc *d, const Analysis *a, const RunResult *r, int detail)
         doc_add(d, ST_DIM, "[d] 상세 보기: pipe, fork, dup2, close, exec, waitpid [일반 원리]");
 }
 
-/* ================= 도움말 ================= */
-
-void view_help(Doc *d)
-{
-    doc_clear(d);
-    doc_add(d, ST_TITLE, "도움말 (? 또는 Esc로 닫기)");
-    doc_add(d, ST_LABEL, "어디서나");
-    doc_add_ind(d, ST_NORMAL, 2, "Tab / Shift+Tab   다음 / 이전 화면");
-    doc_add_ind(d, ST_NORMAL, 2, "Ctrl+C            ESR 종료");
-    doc_add(d, ST_LABEL, "입력 중일 때 (화면 아래에 [입력 중] 표시)");
-    doc_add_ind(d, ST_NORMAL, 2, "글자 입력, Backspace, Delete, 왼쪽/오른쪽, Home/End, Ctrl+U(모두 지우기)");
-    doc_add_ind(d, ST_NORMAL, 2, "Enter             찾기 화면: 검색 / 구성 화면: 분석");
-    doc_add_ind(d, ST_NORMAL, 2, "Esc               입력 끝내기 (단축키를 쓰려면 먼저 Esc)");
-    doc_add(d, ST_LABEL, "입력 중이 아닐 때");
-    doc_add_ind(d, ST_NORMAL, 2, "1 2 3 4           찾기 / 설명 / 구성,실행 / 연결 원리 화면");
-    doc_add_ind(d, ST_NORMAL, 2, "위/아래, PgUp/PgDn, Home/End   스크롤 (찾기 화면: 결과 선택)");
-    doc_add_ind(d, ST_NORMAL, 2, "/ 또는 e          다시 입력");
-    doc_add_ind(d, ST_NORMAL, 2, "?                 이 도움말");
-    doc_add_ind(d, ST_NORMAL, 2, "q                 ESR 종료");
-    doc_add(d, ST_LABEL, "화면별");
-    doc_add_ind(d, ST_NORMAL, 2, "1 찾기     Enter: 설명 보기   r: 선택한 명령 줄을 구성/실행 입력창으로");
-    doc_add_ind(d, ST_NORMAL, 2, "2 설명     n/p 또는 오른쪽/왼쪽: 다음/이전 명령   r: 예시 명령 가져가기");
-    doc_add_ind(d, ST_NORMAL, 2, "3 구성     Enter(입력 중): 분석   Enter(입력 끝): 실행   y/n: 확인 창");
-    doc_add_ind(d, ST_NORMAL, 2, "4 원리     d: 상세 보기 [일반 원리] 켜기/끄기");
-    doc_blank(d);
-    doc_add(d, ST_LABEL, "알아 둘 점");
-    doc_add_bullet(d, ST_NORMAL, 2, "한글 입력 상태에서는 단축키(q, r, y ...)가 동작하지 않을 수 있습니다. 영문 상태로 바꾸세요.");
-    doc_add_bullet(d, ST_NORMAL, 2, "실행되는 명령의 표준 입력은 /dev/null 입니다 (< 파일 을 쓰면 그 파일). 키보드 입력을 기다리는 사용은 지원하지 않습니다.");
-    doc_add_bullet(d, ST_NORMAL, 2, "> 는 파일 내용을 지우고 덮어쓰고, >> 는 끝에 덧붙입니다. 둘 다 실행 전에 확인 창이 뜹니다.");
-    doc_add_bullet(d, ST_NORMAL, 2, "실행 시간 제한을 넘으면 ESR이 명령을 강제로 끝냅니다. (기본 10초)");
-    doc_add_bullet(d, ST_NORMAL, 2, "실행 중에는 키 입력을 받지 않습니다. (실행 취소 키는 확장 기능)");
-}
-
 /* ================= 화면 모드의 간결한 읽기 화면 ================= */
 /* CLI 문구와 원본 상세 문서는 유지한다. UI의 자세히 보기에서 원문을 연다. */
 

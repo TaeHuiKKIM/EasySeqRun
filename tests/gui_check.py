@@ -51,8 +51,9 @@ def run():
             home = t.text()
             assert '명령 찾기' in home and '예: 줄 수' in home
             assert '3 구성/실행' not in home
-            assert not any(word in home for word in ['어떤 작업', '바로 시작하기', '사용 순서', '도움말'])
-            print('PASS home contains only search prompt and essential actions')
+            assert not any(word in home for word in ['어떤 작업', '바로 시작하기', '사용 순서'])
+            assert home.splitlines()[-2].rstrip().endswith('[?] 도움말')
+            print('PASS home reserves the footer for the help control')
             def footer_pos(label):
                 rows = t.text().splitlines()
                 row = rows[-4]
@@ -76,8 +77,13 @@ def run():
             t.click('[ 설명 읽기 ]')
             t.click('[ 설명 펼치기 ]')
             t.send('\x1bOF')  # xterm application-mode End, matching the PTY TERM
+            assert '프로그램 사용 안내' not in t.text()
+            assert '실제 한글 입력 전환' not in t.text()
+            t.click('[?] 도움말')
+            t.send('\x1bOF')
             t.expect('실제 한글 입력 전환')
-            print('PASS usage guidance is inside expanded command explanation')
+            t.click('[ 닫기 ]')
+            print('PASS common guidance is in help and expanded command detail stays separate')
             # Scroll leaves the fixed header and action bar at the same coordinates.
             rows = t.text().splitlines()
             top, footer = rows[:4], rows[-5:]
