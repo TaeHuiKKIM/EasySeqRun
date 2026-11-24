@@ -44,3 +44,5 @@
 - [고정 교체 안내와 기본 선택 검사 보완](2026-11-22-pin-replacement-feedback.md)
 
 - [도움말 통합 및 화면별 안내](2026-11-22-contextual-help.md) — 사용자 디자인·동작 지정, Codex 구현·검증.
+
+- [연결 원리 자식 상자와 쉬운 설명](2026-11-25-flow-child-boxes.md) — 사용자 피드백(diagram처럼, 더 쉽게), Claude 구현, Windows 렌더링 검사만

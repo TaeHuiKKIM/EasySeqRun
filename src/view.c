@@ -1369,16 +1369,175 @@ static void flow_record(Doc *d, const Analysis *a, const RunResult *r)
             continue;
         }
         doc_add_ind(d, ST_NORMAL, 2, "%s PID: %d (fork())", s->name, (int)p->pid);
-        if (p->exec_check == EXEC_OK) {
-            const char *input = i > 0 ? "파이프" : a->has_in_redir ? "파일" : "/dev/null";
-            const char *output = i + 1 < r->ncmds ? "파이프" : a->has_out_redir ? "파일" : "화면";
-            doc_add_ind(d, ST_CODE, 2, "execvp() / dup2: 0번 %s / 1번 %s", input, output);
-        } else if (p->exec_check == EXEC_FAILED) {
+        /* dup2, execvp 단계는 위 자식 상자에 있으므로 여기서는 실패만 다시 적는다. */
+        if (p->exec_check == EXEC_FAILED)
             doc_add_ind(d, ST_BAD, 2, "%s 실패: %s",
                         fail_stage_name(p->fail_stage), strerror(p->fail_errno));
-        }
         doc_add_ind(d, ST_NORMAL, 2, "%s", status);
     }
+}
+
+/* ---- 그림만 보기: 시스템콜 이름 없이 그림을 왼쪽부터 읽는 순서 ---- */
+static void flow_easy_steps(Doc *d, const Analysis *a)
+{
+    if (!a->can_run)
+        return;
+    const char *cat_file = flow_cat_file(a);
+    int n = a->nsegs, k = 1;
+    const Segment *first = &a->segs[0], *last = &a->segs[n - 1];
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "그림 읽는 법 (왼쪽부터)");
+    if (a->has_in_redir)
+        doc_add_ind(d, ST_NORMAL, 2, "%d. %s -> %s: 파일 내용이 이 명령의 입력으로 들어갑니다.",
+                    k++, a->in_target, first->display);
+    else if (cat_file)
+        doc_add_ind(d, ST_NORMAL, 2, "%d. %s -> cat: cat이 파일을 열어 내용을 읽습니다.", k++, cat_file);
+    for (int s = 0; s + 1 < n; s++)
+        doc_add_ind(d, ST_NORMAL, 2, "%d. %s -> 파이프 -> %s: 앞 명령이 내보낸 내용이 "
+                    "파이프를 지나 뒤 명령의 입력이 됩니다.", k++,
+                    s == 0 && cat_file ? a->segs[s].name : a->segs[s].display, a->segs[s + 1].display);
+    if (a->has_out_redir)
+        doc_add_ind(d, ST_NORMAL, 2, "%d. %s -> %s: 결과를 화면 대신 파일에 %s.", k++,
+                    n == 1 && cat_file ? last->name : last->display, a->out_target,
+                    a->out_append ? "덧붙입니다" : "덮어씁니다");
+    else
+        doc_add_ind(d, ST_NORMAL, 2, "%d. %s -> 화면: 마지막 명령의 결과가 화면에 나옵니다.", k++,
+                    n == 1 && cat_file ? last->name : last->display);
+    doc_add_ind(d, ST_DIM, 2, "[프로세스 정보 보기]에서 ESR이 명령마다 자식 프로세스를 만들어 "
+                              "이어 붙이는 과정을 볼 수 있습니다.");
+}
+
+/* ---- 프로세스 정보 보기: 자식마다 상자 하나 (diagram 버전의 상자 내용을 쉬운 말로) ---- */
+#define FLOW_BOX_LINES 8
+
+/* 첫 줄은 제목. 모든 줄을 width 안에 맞춰 테두리를 그린다. */
+static void flow_child_box(Doc *d, char lines[][FLOW_TEXT], int count, int width)
+{
+    int inner = 0;
+    for (int i = 0; i < count; i++) {
+        fit_width(lines[i], FLOW_TEXT, width - 6);
+        int w = display_width(lines[i]);
+        if (w > inner)
+            inner = w;
+    }
+    int box_w = inner + 4;
+    FlowRow row = {0};
+    flow_box_row(&row, "", box_w, 0);
+    doc_add_ind(d, ST_CODE, 2, "%s", row.text);
+    for (int i = 0; i < count; i++) {
+        row = (FlowRow){0};
+        flow_box_row(&row, lines[i], box_w, 1);
+        doc_add_ind(d, ST_CODE, 2, "%s", row.text);
+    }
+    row = (FlowRow){0};
+    flow_box_row(&row, "", box_w, 2);
+    doc_add_ind(d, ST_CODE, 2, "%s", row.text);
+}
+
+/* 자식 i가 실제로 만들어졌는가. 실행 전(r == NULL)에는 계획을 보여 주므로 1. */
+static int flow_child_made(const RunResult *r, int i)
+{
+    return !r || (i < r->ncmds && r->proc[i].pid > 0);
+}
+
+static void flow_children(Doc *d, const Analysis *a, const RunResult *r, int width)
+{
+    if (!a->can_run)
+        return;
+    int n = a->nsegs;
+    const char *cat_file = flow_cat_file(a);
+    doc_blank(d);
+    /* 100x30에서 첫 상자의 execvp()와 결과가 스크롤 없이 보이도록 안내는 한 줄로 둔다. */
+    if (n > 1)
+        doc_add(d, ST_LABEL, "ESR(부모)은 fork()로 자식 %d개를 만들고, 파이프로 이어 붙입니다.", n);
+    else
+        doc_add(d, ST_LABEL, "ESR(부모)은 fork()로 자식 1개를 만들어 명령을 실행합니다.");
+
+    for (int i = 0; i < n; i++) {
+        const Segment *S = &a->segs[i];
+        char lines[FLOW_BOX_LINES][FLOW_TEXT];
+        int k = 0, step = 1;
+        snprintf(lines[k++], FLOW_TEXT, "자식 %d: %s", i + 1, S->nwords ? S->display : "(빈 명령)");
+
+        char in[MAX_WORD_BYTES + 16], out[MAX_WORD_BYTES + 16];
+        if (i > 0)
+            snprintf(in, sizeof in, "파이프 읽기 끝");
+        else if (a->has_in_redir)
+            snprintf(in, sizeof in, "파일 %s", a->in_target);
+        else
+            snprintf(in, sizeof in, "빈 입력 (/dev/null)");
+        if (i + 1 < n)
+            snprintf(out, sizeof out, "파이프 쓰기 끝");
+        else if (a->has_out_redir)
+            snprintf(out, sizeof out, "파일 %s", a->out_target);
+        else
+            snprintf(out, sizeof out, "ESR (화면에 표시)");
+
+        if (!flow_child_made(r, i)) {
+            /* 자식이 없으면 dup2, execvp도 일어나지 않았다 */
+            snprintf(lines[k++], FLOW_TEXT, "자식을 만들지 못했습니다.");
+            snprintf(lines[k++], FLOW_TEXT, "그래서 dup2(), execvp()도 없습니다.");
+        } else {
+            const ProcRecord *p = r ? &r->proc[i] : NULL;
+            snprintf(lines[k++], FLOW_TEXT, "%d. fork()    ESR을 복사해 이 자식을 만듦", step++);
+            if (p && p->exec_check == EXEC_FAILED) {
+                snprintf(lines[k++], FLOW_TEXT, "%d. %s 단계에서 실패 (%s)", step++,
+                         fail_stage_name(p->fail_stage), strerror(p->fail_errno));
+                snprintf(lines[k++], FLOW_TEXT, "   명령 프로그램은 실행되지 않았습니다.");
+            } else if (p && p->exec_check != EXEC_OK) {
+                snprintf(lines[k++], FLOW_TEXT, "%d. dup2(), execvp() 성공 여부 확인 못 함", step++);
+            } else {
+                if (i == 0 && a->has_in_redir)
+                    snprintf(lines[k++], FLOW_TEXT, "%d. open()    %s 파일을 읽기용으로 엶",
+                             step++, a->in_target);
+                if (i + 1 == n && a->has_out_redir)
+                    snprintf(lines[k++], FLOW_TEXT, "%d. open()    %s 파일을 %s용으로 엶", step++,
+                             a->out_target, a->out_append ? "덧붙이기" : "덮어쓰기");
+                snprintf(lines[k++], FLOW_TEXT, "%d. dup2()    입력 0번 <- %s", step++, in);
+                snprintf(lines[k++], FLOW_TEXT, "%d. dup2()    출력 1번 -> %s", step++, out);
+                snprintf(lines[k++], FLOW_TEXT, "%d. execvp()  %s 프로그램으로 바뀌어 실행", step++, S->name);
+            }
+        }
+        if (r) {
+            char st[96];
+            flow_short_status(a, r, i, st, sizeof st);
+            snprintf(lines[k++], FLOW_TEXT, "결과: %s", st);
+        } else {
+            snprintf(lines[k++], FLOW_TEXT, "결과: 실행 전 (실행하면 이 순서로 연결)");
+        }
+        flow_child_box(d, lines, k, width);
+
+        /* 상자 밑의 한 줄: 명령 입장에서는 0번에서 읽고 1번에 쓸 뿐이다.
+         * 실행 기록에서 명령이 시작됐다고 확인하지 못했으면 적지 않는다. */
+        if (!r || (flow_child_made(r, i) && r->proc[i].exec_check == EXEC_OK)) {
+            char easy_in[FLOW_TEXT] = "";
+            if (i > 0)
+                snprintf(easy_in, sizeof easy_in, "앞 명령이 보낸 내용을 0번(입력)에서 읽습니다. ");
+            else if (a->has_in_redir)
+                snprintf(easy_in, sizeof easy_in, "%s 파일 내용을 0번(입력)에서 읽습니다. ", a->in_target);
+            else if (cat_file)
+                snprintf(easy_in, sizeof easy_in, "인자로 받은 %s 파일은 직접 열어 읽습니다. ", cat_file);
+            const char *easy_out = i + 1 < n ? "1번(출력)에 쓴 내용은 파이프를 지나 다음 명령으로 갑니다."
+                                 : a->has_out_redir ? "1번(출력)에 쓴 내용은 위 파일에 저장됩니다."
+                                 : "1번(출력)에 쓴 내용은 ESR이 받아 화면에 보여 줍니다.";
+            doc_add_ind(d, ST_DIM, 4, "쉽게 말해: %s%s", easy_in, easy_out);
+        }
+
+        if (i + 1 < n) {
+            doc_add_ind(d, ST_CODE, 6, "%s  위 명령의 출력 1번 = 파이프 쓰기 끝", flow_glyph("│", "|"));
+            doc_add_ind(d, ST_CODE, 6, "%s  파이프: 한쪽 끝에 쓰면 반대쪽 끝에서 읽는 통로", flow_glyph("▼", "v"));
+            doc_add_ind(d, ST_CODE, 6, "%s  아래 명령의 입력 0번 = 파이프 읽기 끝", flow_glyph("│", "|"));
+        }
+    }
+
+    doc_blank(d);
+    doc_add(d, ST_LABEL, "핵심");
+    doc_add_ind(d, ST_NORMAL, 2, "명령은 늘 0번(입력)에서 읽고 1번(출력)에 쓸 뿐, 그 번호가 어디에 "
+                                 "이어졌는지는 모릅니다.");
+    doc_add_ind(d, ST_NORMAL, 2, "ESR이 execvp() 전에 dup2()로 0번, 1번을 파이프나 파일로 바꿔 두기 때문에 "
+                                 "명령끼리 서로 몰라도 연결됩니다.");
+    doc_add_ind(d, ST_DIM, 2, "fork(): 실행 중인 프로그램을 복사해 자식 프로세스를 만듭니다. "
+                              "execvp(): 그 자식을 다른 프로그램(명령)으로 바꿉니다.");
 }
 
 static void view_flow_graph(Doc *d, const Analysis *a, const RunResult *r, int width, int detail)
@@ -1396,8 +1555,12 @@ static void view_flow_graph(Doc *d, const Analysis *a, const RunResult *r, int w
     flow_result(d, a, r);
     if (!a->can_run)
         flow_bad_redirs(d, a);
-    if (detail)
+    if (detail) {
+        flow_children(d, a, r, width);
         flow_record(d, a, r);
+    } else {
+        flow_easy_steps(d, a);
+    }
 }
 
 void view_tui_flow(Doc *d, const Analysis *a, const RunResult *r, int width)
