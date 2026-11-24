@@ -29,6 +29,10 @@ int view_run_ok(const Analysis *a, const RunResult *r);
 void view_tui_flow(Doc *d, const Analysis *a, const RunResult *r, int width);
 void view_tui_flow_detail(Doc *d, const Analysis *a, const RunResult *r, int width);
 void view_tui_help(Doc *d, const CommandDB *db);
+/* 파이프와 리다이렉션 사용법 팝업. 예시 줄은 0부터 고를 수 있다(select_id). */
+void view_tui_symbols(Doc *d);
+int view_symbol_example_count(void);
+const char *view_symbol_example(int index); /* 범위 밖이면 NULL */
 int view_tui_search(Doc *d, const CommandDB *db, const SearchOutput *so,
                     const char *query, SearchItem *items, int selected);
 void view_tui_command(Doc *d, const CommandDB *db, int cmd_index, const AllowList *al);

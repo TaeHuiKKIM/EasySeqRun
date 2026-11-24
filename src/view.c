@@ -204,7 +204,7 @@ void view_command(Doc *d, const CommandDB *db, int cmd_index, const AllowList *a
     for (int i = 0; i < x->nnotes; i++)
         doc_add_ind(d, ST_DIM, 2, "참고: %s", x->notes[i]);
     doc_add_ind(d, ST_DIM, 2, "이 예시는 tests/verify_examples.sh 로 실제 실행 결과와 비교할 수 있습니다.");
-    doc_add_ind(d, ST_DIM, 2, "내 파일의 실제 결과는 [3 구성/실행] 화면에서 확인하세요. (r: 예시 명령 가져가기)");
+    doc_add_ind(d, ST_DIM, 2, "내 파일의 실제 결과는 [2 구성/실행] 화면에서 확인하세요. (r: 예시 명령 가져가기)");
 }
 
 /* ================= 구성/실행 화면 ================= */
@@ -384,7 +384,7 @@ static const struct { const char *pattern; const char *hint; } HINTS[] = {
     { "Is a directory",     "디렉터리는 파일처럼 읽을 수 없습니다." },
     { "omitting directory", "디렉터리를 복사하려면 -r 옵션이 필요합니다." },
     { "File exists",        "같은 이름이 이미 있습니다. (mkdir -p 를 쓰면 오류가 아님)" },
-    { "missing",            "필요한 인자가 빠졌습니다. [2 설명] 화면에서 사용법을 확인하세요." },
+    { "missing",            "필요한 인자가 빠졌습니다. [설명 보기]에서 사용법을 확인하세요." },
     { "Not a directory",    "디렉터리가 아닌 것을 디렉터리처럼 사용했습니다." },
     { "invalid",            "값이나 옵션이 올바르지 않습니다. 사용법을 확인하세요." },
     { "are the same file",  "원본과 대상이 같은 파일입니다." },
@@ -594,7 +594,7 @@ void view_result(Doc *d, const CommandDB *db, const Analysis *a, const RunResult
     }
     if (hints == 0)
         doc_add_ind(d, ST_DIM, 2, "(덧붙일 안내 없음)");
-    doc_add_ind(d, ST_DIM, 2, "[4 연결 원리] 화면에서 이번 실행의 PID, fd 번호를 볼 수 있습니다.");
+    doc_add_ind(d, ST_DIM, 2, "[3 연결 원리] 화면에서 이번 실행의 PID, fd 번호를 볼 수 있습니다.");
 }
 
 /* ================= 연결 원리 화면 ================= */
@@ -762,7 +762,7 @@ void view_flow(Doc *d, const Analysis *a, const RunResult *r, int detail)
     doc_clear(d);
     if (!a || a->fatal || a->nsegs == 0 || a->segs[0].nwords == 0) {
         doc_add(d, ST_TITLE, "연결 원리");
-        doc_add(d, ST_NORMAL, "[3 구성/실행] 화면에서 명령을 입력하고 Enter로 분석하면,");
+        doc_add(d, ST_NORMAL, "[2 구성/실행] 화면에서 명령을 입력하고 Enter로 분석하면,");
         doc_add(d, ST_NORMAL, "그 명령의 구성을 바탕으로 연결 그림을 보여 줍니다.");
         doc_add(d, ST_DIM, "예: cat input.txt | wc -l");
         doc_blank(d);
@@ -1013,7 +1013,7 @@ void view_tui_result(Doc *d, const CommandDB *db, const Analysis *a,
             const DocLine *line = &full.lines[i];
             if (line->style == ST_DIM &&
                 (strstr(line->text, "(덧붙일 안내 없음)") ||
-                 strstr(line->text, "[4 연결 원리] 화면에서"))) continue;
+                 strstr(line->text, "[3 연결 원리] 화면에서"))) continue;
             doc_copy_line(d, line);
         }
     }
@@ -1573,6 +1573,82 @@ void view_tui_flow_detail(Doc *d, const Analysis *a, const RunResult *r, int wid
     view_flow_graph(d, a, r, width, 1);
 }
 
+/* ================= 파이프와 리다이렉션 사용법 (F5) =================
+ * 예시는 make run 의 연습 폴더(lab/, sample/ 복사본)에 있는 파일만 쓴다.
+ * 고른 예시는 명령창에 넣고 분석만 한다. 실행은 사용자가 [실행하기]로 한다. */
+static const struct { const char *cmd; const char *what; } SYMBOL_EXAMPLES[] = {
+    { "cat fruits.txt | sort",        "과일 이름을 정렬해서 보기" },
+    { "cat input.txt | wc -l",        "파일이 몇 줄인지 세기" },
+    { "sort < fruits.txt",            "fruits.txt 내용을 sort의 입력으로 넣기" },
+    { "wc -l < input.txt",            "파일 이름 없이 줄 수만 보기" },
+    { "sort fruits.txt > sorted.txt", "정렬한 결과를 sorted.txt 파일에 저장 (덮어쓰기)" },
+    { "echo 새 메모 >> memo.txt",     "memo.txt 끝에 한 줄 덧붙이기" },
+    { "cat fruits.txt | sort > sorted.txt", "파이프와 저장을 함께 쓰기" },
+};
+enum { SYMBOL_EXAMPLE_COUNT = (int)(sizeof SYMBOL_EXAMPLES / sizeof SYMBOL_EXAMPLES[0]) };
+
+int view_symbol_example_count(void) { return SYMBOL_EXAMPLE_COUNT; }
+
+const char *view_symbol_example(int index)
+{
+    return index >= 0 && index < SYMBOL_EXAMPLE_COUNT ? SYMBOL_EXAMPLES[index].cmd : NULL;
+}
+
+static void symbol_example(Doc *d, int index)
+{
+    doc_add_ind(d, ST_CODE, 4, "예시> %s", SYMBOL_EXAMPLES[index].cmd);
+    doc_mark_last_selectable(d, index);
+    doc_add_ind(d, ST_DIM, 6, "%s", SYMBOL_EXAMPLES[index].what);
+}
+
+void view_tui_symbols(Doc *d)
+{
+    doc_clear(d);
+    doc_add(d, ST_NORMAL, "명령은 보통 입력을 받아 결과를 화면에 씁니다. 아래 기호를 쓰면 "
+                          "입력을 파일에서 받거나, 결과를 파일이나 다른 명령으로 보낼 수 있습니다.");
+    doc_add(d, ST_DIM, "예시를 방향키나 클릭으로 고르고 Enter(또는 더블클릭)를 누르면 명령창에 들어갑니다. "
+                       "바로 실행하지는 않습니다.");
+    doc_blank(d);
+
+    doc_add(d, ST_LABEL, "|   파이프: 앞 명령의 결과를 뒤 명령에 넘기기");
+    doc_add_ind(d, ST_NORMAL, 4, "모양: 명령1 | 명령2");
+    doc_add_ind(d, ST_NORMAL, 4, "명령1이 화면에 쓸 내용이 명령2의 입력으로 들어갑니다. 중간 파일이 필요 없습니다.");
+    symbol_example(d, 0);
+    symbol_example(d, 1);
+    doc_blank(d);
+
+    doc_add(d, ST_LABEL, "<   입력 파일: 파일 내용을 명령에 넣기");
+    doc_add_ind(d, ST_NORMAL, 4, "모양: 명령 < 파일");
+    doc_add_ind(d, ST_NORMAL, 4, "키보드 대신 파일 내용이 명령의 입력이 됩니다. 명령은 파일 이름을 모르고 내용만 받습니다.");
+    symbol_example(d, 2);
+    symbol_example(d, 3);
+    doc_blank(d);
+
+    doc_add(d, ST_LABEL, ">   저장(덮어쓰기): 결과를 화면 대신 파일에 쓰기");
+    doc_add_ind(d, ST_NORMAL, 4, "모양: 명령 > 파일");
+    doc_add_ind(d, ST_WARN, 4, "파일이 이미 있으면 원래 내용이 지워지고 새 결과로 바뀝니다. 없으면 새로 만듭니다.");
+    symbol_example(d, 4);
+    doc_blank(d);
+
+    doc_add(d, ST_LABEL, ">>  저장(덧붙이기): 결과를 파일 끝에 이어 쓰기");
+    doc_add_ind(d, ST_NORMAL, 4, "모양: 명령 >> 파일");
+    doc_add_ind(d, ST_NORMAL, 4, "원래 내용은 그대로 두고 맨 뒤에 붙입니다. 기록을 쌓을 때 씁니다.");
+    symbol_example(d, 5);
+    doc_blank(d);
+
+    doc_add(d, ST_LABEL, "함께 쓰기");
+    doc_add_ind(d, ST_NORMAL, 4, "순서: < 는 첫 명령 뒤에, > 와 >> 는 마지막 명령 뒤에 둡니다.");
+    symbol_example(d, 6);
+    doc_blank(d);
+
+    doc_add(d, ST_LABEL, "EasySeqRun에서 알아 둘 점");
+    doc_add_bullet(d, ST_NORMAL, 2, "파이프는 한 번(명령 2개)까지만 쓸 수 있습니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "> 와 >> 는 파일을 바꾸므로 실행 전에 확인 창이 뜹니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "sort a.txt > a.txt 처럼 읽는 파일에 바로 덮어쓰는 명령은 내용이 사라질 수 있어 막습니다.");
+    doc_add_bullet(d, ST_NORMAL, 2, "기호 앞뒤를 한 칸씩 띄워 쓰면 읽기 쉽습니다.");
+    doc_add_bullet(d, ST_DIM, 2, "2>, <<, ;, &&, & 같은 다른 기호는 지원하지 않습니다.");
+}
+
 void view_tui_help(Doc *d, const CommandDB *db)
 {
     doc_clear(d);
@@ -1581,17 +1657,18 @@ void view_tui_help(Doc *d, const CommandDB *db)
     doc_blank(d);
     doc_add(d, ST_LABEL, "마우스");
     doc_add_bullet(d, ST_NORMAL, 2, "탭 클릭: 화면 이동 / 입력창 클릭: 입력 재개");
-    doc_add_bullet(d, ST_NORMAL, 2, "검색 결과 클릭: 선택 / 더블클릭: 설명 읽기");
+    doc_add_bullet(d, ST_NORMAL, 2, "검색 결과 클릭: 선택 / 더블클릭 또는 Enter: 실행 준비");
     doc_add_bullet(d, ST_NORMAL, 2, "전체 명령 보기: 전체 명령 보기 / 옵션 선택: 체크 후 값과 인자 수정");
     doc_add_bullet(d, ST_NORMAL, 2, "휠: 본문 스크롤 / 파일 변경은 확인 창에서 결정");
     doc_blank(d);
     doc_add(d, ST_LABEL, "키보드");
     doc_add_bullet(d, ST_NORMAL, 2, "Tab: 다음 화면 / Esc: 입력 끝 또는 찾기로");
-    doc_add_bullet(d, ST_NORMAL, 2, "Enter: 검색, 명령 확인, 실행 / r: 명령 가져오기");
-    doc_add_bullet(d, ST_NORMAL, 2, "F2: 전체 명령 보기 / 설명에서 F3: 옵션 선택");
+    doc_add_bullet(d, ST_NORMAL, 2, "Enter: 검색, 실행 준비, 명령 확인, 실행 / 1 2 3: 화면 이동");
+    doc_add_bullet(d, ST_NORMAL, 2, "F2: 전체 명령 보기 / 검색 결과에서 F3: 옵션 선택, F6: 고정");
     doc_add_bullet(d, ST_NORMAL, 2, "옵션 창: Space 선택, v 값 수정, Tab 인자 수정, F10 명령 확인");
     doc_add_bullet(d, ST_NORMAL, 2, "방향키: 선택 또는 스크롤 / PgUp, PgDn: 한 페이지 이동");
-    doc_add_bullet(d, ST_NORMAL, 2, "o: 설명 또는 실행 기록 펼치기 / d: 연결 원리 상세 / n, p: 다른 명령 설명");
+    doc_add_bullet(d, ST_NORMAL, 2, "o: 설명 보기 또는 실행 기록 펼치기 / d: 연결 원리 상세");
+    doc_add_bullet(d, ST_NORMAL, 2, "F5: 파이프(|)와 리다이렉션(<, >, >>) 사용법과 따라 할 예시");
     doc_add_bullet(d, ST_NORMAL, 2, "Ctrl+U: 입력 지우기 / ?: 도움말 / q: 종료");
     doc_blank(d);
     list_registered_keywords(d, db);
