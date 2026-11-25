@@ -53,7 +53,7 @@ class Terminal:
         self.drain()
     def click(self, text, double=False):
         # Numbered destinations are available from the optional navigation menu.
-        if text in {'1 찾기', '2 설명', '3 구성/실행', '4 연결 원리'}:
+        if text in {'1 찾기', '2 구성/실행', '3 연결 원리'}:
             row = self.text().splitlines()[1]
             if '│ × │' in self.text() or ' 도움말 ─' in self.text():
                 self.mouse(2, 0)  # Outside the modal, where a header click must have no effect.
@@ -120,7 +120,7 @@ class Terminal:
 def run():
     with tempfile.TemporaryDirectory(prefix='esr-mouse-') as work:
         pathlib.Path(work, 'input.txt').write_text('apple\nbanana\ncarrot\n')
-        pathlib.Path(work, 'literal.txt').write_text('종료 상태 (waitpid\n(덧붙일 안내 없음)\n[4 연결 원리] 화면에서\nOUTPUT_SENTINEL\n')
+        pathlib.Path(work, 'literal.txt').write_text('종료 상태 (waitpid\n(덧붙일 안내 없음)\n[3 연결 원리] 화면에서\nOUTPUT_SENTINEL\n')
         t = Terminal(work)
         try:
             t.expect('검색어>')
@@ -128,7 +128,7 @@ def run():
             t.send('줄 수\r')
             t.expect('검색 결과: 줄 수')
             print('PASS minimal search input')
-            t.click('3 구성/실행')
+            t.click('2 구성/실행')
             t.expect('명령>')
             print('PASS mouse tab navigation while editing')
             t.send('cat input.txt | wc -l')
@@ -138,7 +138,7 @@ def run():
             t.expect('[실행 결과]')
             t.expect('실행을 마쳤습니다')
             t.snapshot('run-100x30')
-            t.click('4 연결 원리')
+            t.click('3 연결 원리')
             t.click('[ 프로세스 정보 보기 ]')
             t.expect('자식 1: cat input.txt')
             t.expect('execvp()')
@@ -152,7 +152,7 @@ def run():
             t.expect('데이터 흐름')
             t.expect('3줄')
             assert 'execvp()' not in t.text(), 'Simple view must hide fork/exec details'
-            t.click('3 구성/실행')
+            t.click('2 구성/실행')
             print('PASS mouse analyze, execute, and simplified flow detail')
             t.click('명령>')
             t.send('\x15cat literal.txt')
@@ -160,7 +160,7 @@ def run():
             t.click('[ 실행하기 ]')
             t.expect('종료 상태 (waitpid')
             t.expect('(덧붙일 안내 없음)')
-            t.expect('[4 연결 원리] 화면에서')
+            t.expect('[3 연결 원리] 화면에서')
             t.expect('OUTPUT_SENTINEL')
             print('PASS literal command output is never treated as UI headings')
             t.click('1 찾기')
@@ -171,12 +171,17 @@ def run():
             t.snapshot('search-100x30')
             t.click('mv |')
             t.expect('mv -v memo.txt memo_old.txt')
-            t.click('cp |', double=True)
-            t.expect('명령어 cp')
-            t.snapshot('detail-brief-100x30')
+            t.click('[ 설명 보기 ]')
+            t.expect(' 명령 설명 ')
+            t.expect('명령어 mv')
+            t.snapshot('detail-popup-100x30')
             t.click('[ 실행 준비 ]')
+            t.expect('명령> mv -v memo.txt memo_old.txt')
+            print('PASS search result description popup and run preparation')
+            t.click('1 찾기')
+            t.click('cp |', double=True)
             t.expect('명령> cp -v fruits.txt backup.txt')
-            print('PASS wrapped search selection and double click')
+            print('PASS wrapped search selection and double click go straight to run preparation')
             # Replace example with a fixture that exists; preserve confirm path.
             t.click('명령>')
             t.send('\x15cp input.txt copy.txt')
@@ -193,13 +198,15 @@ def run():
             t.expect('실행을 마쳤습니다')
             assert pathlib.Path(work, 'copy.txt').read_text() == 'apple\nbanana\ncarrot\n'
             print('PASS modal blocks background; cancel and confirm preserve files')
-            t.click('2 설명')
+            t.click('1 찾기')
+            t.click('[ 설명 보기 ]')
+            t.expect(' 명령 설명 ')
             t.click('[ 설명 펼치기 ]')
             before = t.text()
             t.mouse(30, 15, button=65)
-            assert before != t.text(), 'Wheel down did not scroll detail'
+            assert before != t.text(), 'Wheel down did not scroll the description popup'
             t.snapshot('detail-100x30')
-            t.open_help()
+            t.open_help()  # Esc closes the description popup first
             t.expect('도움말')
             t.mouse(30, 15, button=65)
             t.click('[ 닫기 ]')
@@ -212,9 +219,10 @@ def run():
             t.send('\x15복사\r')
             t.expect('cp -v fruits.txt backup.txt')
             t.mouse(30, 10, button=65)
-            t.click('[ 설명 읽기 ]')
+            t.click('[ 설명 보기 ]')
             t.expect('명령어 cp')
             t.snapshot('detail-80x24')
+            t.send('\x1b')
             print('PASS 80x24 resize and search wheel action')
             t.resize(60, 15)
             t.drain()
@@ -245,18 +253,21 @@ def check_home_pins():
             assert home.index('고정한 작업') < home.index('예시 작업')
             t.expect('파일 복사')
             t.click('파일 복사', double=True)
-            t.expect('명령어 cp')
-            t.click('고정')
+            t.expect('명령> cp')  # a home example goes straight to run preparation
+            t.click('찾기로')
+            t.expect('고정한 작업')
+            t.send('복사\r')
+            t.expect('cp -v fruits.txt backup.txt')
+            t.click('[ 고정 ]')
             t.expect('grep 대신 cp을(를) 고정했습니다.')
             assert pins.read_text() == 'cat\npwd\ncp\n'
-            t.click('고정 해제')
-            t.click('찾기로')
+            t.click('[ 고정 해제 ]')
             # Restore the fixture through another window before reopening.
             t.close()
             pins.write_text('grep\ncat\npwd\n')
             t = Terminal(work, cols=80, rows=24)
             expect_selected('줄 수 세기')
-            t.click('[ 고정 해제하기 ]')
+            assert '고정 해제하기' not in t.text(), 'Unpin must be hidden for an example task'
             assert pins.read_text(encoding='utf-8') == 'grep\ncat\npwd\n'
 
             t.click('cat')
@@ -264,20 +275,20 @@ def check_home_pins():
             t.click('[ 고정 해제하기 ]')
             assert pins.read_text(encoding='utf-8') == 'grep\npwd\n'
             expect_selected('줄 수 세기')
-            t.click('[ 고정 해제하기 ]')
+            assert '고정 해제하기' not in t.text(), 'Unpin must be hidden for an example task'
             assert pins.read_text(encoding='utf-8') == 'grep\npwd\n'
 
             t.tmux('send-keys', '-t', t.name, 'Up')
             t.drain()
             expect_selected('pwd')
             t.send('\r')
-            t.expect('명령어 pwd')
+            t.expect('명령> pwd')  # a pinned task goes straight to run preparation
             t.click('찾기로')
             t.expect('고정한 작업')
             expect_selected('pwd')
             t.click('파일 보기')
             expect_selected('파일 보기')
-            t.click('[ 고정 해제하기 ]')
+            assert '고정 해제하기' not in t.text(), 'Unpin must be hidden for an example task'
             assert pins.read_text(encoding='utf-8') == 'grep\npwd\n'
             t.send('wc')
             t.expect('추천 검색어')
@@ -296,7 +307,7 @@ def check_home_pins():
             assert pins.read_text(encoding='utf-8') == ''
             assert '고정한 작업' not in t.text()
             t.expect('예시 작업')
-            t.expect('고정 해제하기')
+            assert '고정 해제하기' not in t.text(), 'Unpin must be hidden without pinned tasks'
             expect_selected('줄 수 세기')
         finally:
             t.close()

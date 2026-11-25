@@ -8,9 +8,9 @@ def prepare(t, state):
     if state == 'help': t.open_help()
     if state == 'catalog': t.click('[ 전체 명령 보기 ]')
     if state == 'options':
-        t.send('head\r'); t.click('[ 설명 읽기 ]'); t.click('[ 옵션 선택 ]')
+        t.send('head\r'); t.click('[ 설명 보기 ]'); t.click('[ 옵션 선택 ]')
     if state == 'confirm':
-        t.click('3 구성/실행')
+        t.click('2 구성/실행')
         t.send('cp input.txt copy.txt\r')
         t.expect('실행하기')
         t.click('[ 실행하기 ]')

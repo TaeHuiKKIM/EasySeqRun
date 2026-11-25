@@ -60,15 +60,20 @@ start_session() {   # $1 = 끝난 뒤 남길 파일 접두사
 echo "== 화면 모드 (tmux 100x30) =="
 start_session normal
 check "T1 시작 화면" "검색어>" "명령 찾기" "예: 줄 수"
+check "T1b 검색어 아래 구분선의 기호 사용법 안내" "기호 사용법 F5"
 
 text "복사"; keys Enter
 check "T2 한글 검색어 입력과 결과" "cp -v fruits.txt backup.txt" "함께 알아볼 명령" "원본은 그대로 남음"
 keys Down
 check "T3 아래 키로 선택 이동 -> 미리 보기 mv" "mv -v memo.txt memo_old.txt"
-keys Up; keys Enter
-check "T4 Enter -> 설명 화면" "명령어 cp" "[고정 예시]" "파일 변경 전 확인 필요"
-keys r
-check "T5 r -> 예시 명령을 구성/실행 입력창으로" "명령> cp -v fruits.txt backup.txt" "파일 변경 전 확인"
+keys Up
+check "T4 결과 화면에서 바로 실행 준비, 설명은 버튼으로" "실행 준비" "설명 보기" "옵션 선택"
+keys o
+check "T4b o -> 설명 보기 팝업" " 명령 설명 " "명령어 cp" "[고정 예시]" "파일 변경 전 확인 필요"
+keys Escape
+if screen_text | grep -qF ' 명령 설명 '; then fail "T4c Esc로 설명 팝업 닫기"; else pass "T4c Esc로 설명 팝업 닫기"; fi
+keys Enter
+check "T5 결과에서 Enter -> 설명 화면 없이 구성/실행 입력창으로" "명령> cp -v fruits.txt backup.txt" "파일 변경 전 확인"
 keys Enter
 check "T6 파일을 바꾸는 명령은 확인 창" "실행할까요?" "[y] 실행"
 keys n
@@ -93,7 +98,7 @@ CH=$(ps -o pid= --ppid "$PID" | wc -l)
 [ "$FD1" == "$FD2" ] && [ "$CH" -eq 0 ] && pass "T9 5번 더 실행 후 ESR의 fd($FD1->$FD2), 남은 자식 $CH개" \
     || fail "T9 정리" "fd $FD1->$FD2, 자식 $CH"
 
-keys 4; keys Home
+keys 3; keys Home
 check "T10 간단 흐름: 한 줄에 파일, 두 명령, 실제 출력" "input.txt" "cat" "파이프" "wc -l" "6줄"
 screen_text | grep -qE 'input[.]txt.*cat.*wc -l.*6줄' && pass "T10s 파일에서 결과까지 가로로 배치" || fail "T10s 가로 그림"
 screen_text | grep -qF '│ ───▶ │' && pass "T10u 상자와 화살표 양쪽 여백" || fail "T10u 연결 그림 간격"
@@ -117,7 +122,7 @@ tmux resize-window -t "$S" -x 140 -y 40; sleep 0.6
 check "T10f 넓은 창: 실제 결과 유지" "input.txt" "wc -l" "6줄"
 tmux resize-window -t "$S" -x 100 -y 30; sleep 0.6
 
-keys 3; keys e; keys C-u; text "grep 바나나 korean.txt"; keys Enter; keys Enter; keys End
+keys 2; keys e; keys C-u; text "grep 바나나 korean.txt"; keys Enter; keys Enter; keys End
 check "T11 한글 인자 실행과 한글 출력" "      바나나"
 
 keys e; keys C-u; text "ls *.txt | sort | head"; keys Enter
@@ -142,15 +147,24 @@ wait_for "실행할까요?" || fail "T20e 확인 창 다시 열기"
 keys y
 check "T20e y 로 실행: 출력은 파일로" "출력은 파일로 갔으므로 화면에는 보이지 않습니다" "실행 후 memo.txt: 있음 (파일, 20바이트)"
 [ "$(cat "$WORK/memo.txt")" == "$(cd "$WORK" && sort fruits.txt)" ] && pass "T20f memo.txt 가 sort 결과로 바뀜" || fail "T20f"
-keys 4
+keys 3
 check "T20g 연결 원리: 마지막에 파일" "memo.txt"
-keys 3; keys e; keys C-u; text "wc -l < input.txt"; keys Enter; keys Enter; keys o; keys End
+keys 2; keys e; keys C-u; text "wc -l < input.txt"; keys Enter; keys Enter; keys o; keys End
 check "T21 < 실행 (확인 창 없이)" "input.txt 파일 (< 리다이렉션)" "      6"
 
 tmux resize-window -t "$S" -x 60 -y 20; sleep 0.6
 check "T14 작은 터미널: 최소 크기 안내 (충돌 없음)" "터미널이 작습니다" "최소 80x24"
 tmux resize-window -t "$S" -x 100 -y 30; sleep 0.6
 check "T14b 다시 키우면 기존 실행 화면 유지" "명령> wc -l < input.txt"
+
+keys F5
+check "T22 F5 -> 파이프와 리다이렉션 사용법" " 파이프와 리다이렉션 사용법 " "예시> cat fruits.txt | sort" "명령창에 넣기"
+keys Down; keys Enter
+check "T22b 예시를 고르고 Enter -> 명령창에 넣고 분석만" "명령> cat input.txt | wc -l" "실행하기"
+keys 1; keys o
+check "T23 찾기 결과에서 설명 팝업 다시 열기" " 명령 설명 " "명령어 cp"
+keys r
+check "T23b 설명 팝업에서 r -> 실행 준비" "명령> cp -v fruits.txt backup.txt"
 
 keys "?"
 check "T15 도움말" " 도움말 ─" "마우스로 버튼을 누르거나 키보드 단축키를 사용하세요." "화면별 안내 켜기" "닫기"
@@ -185,7 +199,7 @@ echo "== 실행 중에 SIGTERM을 받을 때 =="
 tmux new-session -d -s "$S" -x 100 -y 30 \
     "cd '$WORK' && export LC_ALL=C.UTF-8; stty -g > busy_before; '$ROOT/esr' -t 3; echo \$? > busy_exit; stty -g > busy_after; sleep 60"
 wait_for "검색어>" || fail "T19 시작"
-keys Tab; keys Tab; text "seq 1 999999999 | wc -l"; keys Enter
+keys Tab; text "seq 1 999999999 | wc -l"; keys Enter
 wait_for "실행하기" || fail "T19 분석"
 PID=$(esr_pid)
 tmux send-keys -t "$S" Enter; sleep 1

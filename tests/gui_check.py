@@ -37,8 +37,8 @@ def check_highlight(t):
                     x += w
     label_y = len(raw) - 4
     row = t.text().splitlines()[label_y]
-    label_x = width(row[:row.rindex('설명 읽기')])
-    left = label_x - (20 - width('설명 읽기')) // 2
+    label_x = width(row[:row.rindex('실행 준비')])
+    left = label_x - (20 - width('실행 준비')) // 2
     assert cells[left, label_y-1][1] == 209, 'Primary border and surface must be continuous'
     assert '전체 명령 보기' not in t.text().splitlines()[-4], 'Result footer should focus on opening the selection'
     assert warm, 'Primary action has no highlight'
@@ -50,7 +50,7 @@ def run():
         try:
             home = t.text()
             assert '명령 찾기' in home and '예: 줄 수' in home
-            assert '3 구성/실행' not in home
+            assert '2 구성/실행' not in home
             assert not any(word in home for word in ['어떤 작업', '바로 시작하기', '사용 순서'])
             assert home.splitlines()[-2].rstrip().endswith('[?] 도움말')
             print('PASS home reserves the footer for the help control')
@@ -59,7 +59,7 @@ def run():
                 row = rows[-4]
                 return width(row[:row.index(label)]), len(rows) - 4
             quit_pos = t.locate('종료')
-            t.click('3 구성/실행')
+            t.click('2 구성/실행')
             assert t.locate('종료') == quit_pos, 'Quit button moved between pages'
             t.open_help()
             t.expect('도움말')
@@ -74,11 +74,12 @@ def run():
             t.snapshot('gui-search-100x30')
             check_highlight(t)
             print('PASS primary color confined to button interior')
-            t.click('[ 설명 읽기 ]')
+            t.click('[ 설명 보기 ]')
             t.click('[ 설명 펼치기 ]')
             t.send('\x1bOF')  # xterm application-mode End, matching the PTY TERM
             assert '프로그램 사용 안내' not in t.text()
             assert '실제 한글 입력 전환' not in t.text()
+            t.send('\x1b')  # close the description popup; help lives in the footer
             t.click('[?] 도움말')
             t.send('\x1bOF')
             t.expect('실제 한글 입력 전환')
