@@ -139,6 +139,9 @@ typedef struct {
     int help_scroll;
     int show_help;
     int show_detail;      /* [설명 보기] 팝업 (예전 2번 설명 화면의 내용) */
+    int search_gen;       /* 검색할 때마다 1씩 늘린다 */
+    int picked_gen, picked_row; /* 마지막으로 설명, 옵션, 고정의 대상으로 고른 결과 */
+    int analyzed_gen, analyzed_row; /* 마지막 분석 때 고른 결과 (그 뒤에 고친 명령인지 판단) */
     int show_context_help;
     int overlay_scroll;
     int follow_selection; /* 키보드 선택 이동 때만 선택 항목을 자동으로 따라감 */
@@ -360,9 +363,13 @@ static int search_has_selection(void)
     return app.screen == SCR_SEARCH && app.searched && app.nitems > 0 && !app.editing[SCR_SEARCH];
 }
 
-/* 고른 검색 결과를 설명, 옵션, 고정의 대상 명령으로 정한다. */
+/* 고른 검색 결과를 설명, 옵션, 고정의 대상 명령으로 정한다.
+ * 어느 검색의 몇 번째 결과인지 기록해 두면, 옵션 창은 같은 결과를 고른 뒤에
+ * 고친 명령에서 이어서 편집할 수 있다(picker_open 참고). */
 static void select_result_command(void)
 {
+    app.picked_gen = app.search_gen;
+    app.picked_row = app.selected;
     app.detail_index = app.items[app.selected].cmd_index;
     const char *chosen = app.items[app.selected].cmdline;
     copy_str(app.detail_cmdline, sizeof app.detail_cmdline,
@@ -1158,9 +1165,9 @@ static const char *context_hint(void)
 {
     switch (app.screen) {
     case SCR_SEARCH:
-        if (!app.query.len) return "검색어를 입력하거나, 예시 작업을 골라 바로 실행 준비로 가세요.";
+        if (!app.query.len) return "검색어를 입력하거나 예시 작업을 선택하세요.";
         if (app.searched)
-            return app.nitems ? "명령을 고르고 [실행 준비]를 누르세요. 자세한 내용은 [설명 보기]."
+            return app.nitems ? "명령을 고르고 [실행 준비]를 누르세요. 설명은 [설명 보기]."
                               : "검색어를 바꾸거나 [전체 명령 보기]를 누르세요.";
         if (app.suggestion_selected >= 0) return "[결과 보기]를 눌러 검색 결과를 확인하세요.";
         if (app.nsuggestions) return "추천 검색어를 고르거나 [명령어 찾기]를 누르세요.";
@@ -1171,7 +1178,7 @@ static const char *context_hint(void)
     case SCR_RUN:
         switch (run_action()) {
         case ACT_STOP: return "출력을 확인하고 필요하면 [중지]를 누르세요.";
-        case ACT_ANALYZE: return "명령을 입력하거나 수정한 뒤 [명령 확인]을 누르세요. 기호 사용법은 F5.";
+        case ACT_ANALYZE: return "명령을 입력하거나 수정한 뒤 [명령 확인]을 누르세요.";
         case ACT_RUN: return "명령을 확인하고 [실행하기]를 누르세요.";
         case ACT_FLOW: return "실행 결과를 확인한 뒤 [연결 원리]를 누르세요.";
         default:
@@ -1210,10 +1217,14 @@ static void draw_search_preview(void)
     Doc preview;
     doc_init(&preview);
     const SearchItem *item = &app.items[app.selected];
-    /* 넓은 창에서는 예전 2번 설명 화면의 내용을 그대로 옆에 보여 준다. */
-    doc_add(&preview, ST_LABEL, "[실행 준비]로 가져갈 명령");
-    doc_add(&preview, ST_CODE, "%s", item->cmdline);
-    doc_blank(&preview);
+    /* 넓은 창에서는 예전 2번 설명 화면의 내용을 그대로 옆에 보여 준다.
+     * 가져갈 명령이 아래 고정 예시와 같으면 같은 줄을 두 번 쓰지 않는다. */
+    const CommandInfo *cmd = &app.db->cmds[item->cmd_index];
+    if (!cmd->has_example || strcmp(cmd->ex.cmd, item->cmdline)) {
+        doc_add(&preview, ST_LABEL, "[실행 준비]로 가져갈 명령");
+        doc_add(&preview, ST_CODE, "%s", item->cmdline);
+        doc_blank(&preview);
+    }
     Doc card;
     doc_init(&card);
     view_tui_command(&card, app.db, item->cmd_index, app.al);
@@ -1377,7 +1388,7 @@ static void render(void)
     }
     /* 찾기, 구성/실행: 입력창 아래 구분선 안에 작게 파이프와 리다이렉션 사용법 (F5).
      * 밑줄 속성은 글자 아래에 그려져 선이 끊겨 보이므로 쓰지 않고, 라벨 오른쪽에도
-     * 선을 두 칸 남겨 "──── 라벨 ──" 처럼 한 줄로 이어 보이게 한다. */
+     * 선을 두 칸 남겨 "---- 라벨 --" 처럼 한 줄로 이어 보이게 한다. */
     int right_edge = left + width;
     if ((app.screen == SCR_SEARCH || app.screen == SCR_RUN) && !app.running) {
         const char *sym = "| < > 기호 사용법 F5";
@@ -1402,6 +1413,9 @@ static void render(void)
     draw_context_hint();
     /* 긴 상태 메시지는 도움말 버튼과 겹치지 않도록 다음 줄에 둔다. */
     int msg_y = LINES - 2;
+    /* 설명 팝업은 맨 아래 줄을 빼고 화면을 덮는다. 팝업 안 [옵션 선택], [고정]의
+     * 결과 메시지가 보이도록 그동안은 맨 아래 줄에 쓴다. */
+    if (app.show_detail && !app.picker) msg_y = LINES - 1;
     fill_row(LINES - 1, chrome_attr());
     if (!app.show_help && !app.overlay && !app.picker && !app.show_detail && !app.running) {
         const char *label = "[?] 도움말";
@@ -1487,6 +1501,7 @@ static void do_search(void)
         return;
     }
     cmddb_search(app.db, app.query_utf8, &app.so);
+    app.search_gen++;
     app.searched = 1;
     app.selected = 0;
     app.follow_selection = 1;
@@ -1523,6 +1538,7 @@ static void choose_suggestion(int index)
         const CommandInfo *c = &app.db->cmds[app.pins.command[index]];
         app.detail_index = app.pins.command[index];
         app.detail_cmdline[0] = '\0';
+        app.picked_gen = -1; /* 검색 결과가 아닌 고정 작업에서 고름 */
         load_into_run(c->has_example ? c->ex.cmd : c->name);
         return;
     }
@@ -1556,6 +1572,8 @@ static void do_analyze(void)
     analyze_command(app.db, app.al, buf, &app.an);
     app.analyzed = 1;
     app.detail_cmdline[0] = '\0'; /* analysis now owns the latest edit */
+    app.analyzed_gen = app.picked_gen; /* 이 분석은 그때 고른 결과 다음에 일어났다 */
+    app.analyzed_row = app.picked_row;
     flushinp(); /* buffered newlines must not become an Execute action */
     app.result_more = 0;
     app.editing[SCR_RUN] = 0;
@@ -1891,8 +1909,12 @@ static void picker_open(int kind)
         char now[MAX_INPUT_BYTES * 4], guided[MAX_INPUT_BYTES + 1];
         current_cmdline_utf8(now, sizeof now);
         const char *base = app.detail_cmdline[0] ? app.detail_cmdline : c->has_example ? c->ex.cmd : c->name;
-        if (!app.detail_cmdline[0] && app.analyzed && !strcmp(now, app.an.input) && app.an.nsegs == 1 &&
-            !strcmp(app.an.segs[0].name, c->name)) base = now;
+        /* 같은 검색 결과를 고른 뒤에 고친(분석한) 같은 명령이 있으면 그 명령에서 이어 편집한다.
+         * 새 검색이나 다른 결과를 골랐다면 그 결과의 예시가 우선이다(hardening F05). */
+        int edited_after_pick = app.picked_gen >= 0 && app.analyzed_gen == app.picked_gen &&
+                                app.analyzed_row == app.picked_row;
+        if ((!app.detail_cmdline[0] || edited_after_pick) && app.analyzed && !strcmp(now, app.an.input) &&
+            app.an.nsegs == 1 && !strcmp(app.an.segs[0].name, c->name)) base = now;
         if (app.guided_prefix) {
             if (!guided_command(guided, sizeof guided)) { app.picker = 0; return; }
             base = guided;
@@ -1984,6 +2006,7 @@ static void picker_apply(void)
         app.return_catalog = 1;
         app.detail_index = app.picker_selected;
         app.detail_cmdline[0] = '\0';
+        app.picked_gen = -1; /* 검색 결과가 아닌 전체 명령 목록에서 고름 */
         app.picker = 0;
         open_detail();
     } else {

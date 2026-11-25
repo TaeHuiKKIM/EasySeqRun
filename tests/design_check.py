@@ -31,7 +31,7 @@ def tool_edges():
             t.mouse(hide_x + width('[숨김]'), hide_y)
             assert '[숨김]' not in t.text()
             t.mouse(right - 25, 0)
-            t.expect('4 연결 원리')
+            t.expect('3 연결 원리')
             t.mouse(right, 2)
             t.confirm_exit()
             print('PASS header, help and hide button boundaries at 80x24')
@@ -41,7 +41,7 @@ def resize_and_focus():
     with tempfile.TemporaryDirectory(prefix='esr-design-focus-') as work:
         t = Terminal(work, 140, 40)
         try:
-            t.send('앞부분\r'); t.expect('선택한 명령')
+            t.send('앞부분\r'); t.expect('가져갈 명령')
             t.resize(80,24); t.expect('head -n 3 input.txt')
             t.resize(140,40)
             assert t.text().count('head -n 3 input.txt') == 1, 'Example duplicated on widening'
@@ -55,7 +55,7 @@ def focus():
         db.write_text(db.read_text().replace('앞에서부터 지정한 줄 수만큼 출력합니다.', '줄 수에 관한 긴 설명입니다. ' * 24))
         t = Terminal(work, 80, 24, data_dir=data)
         try:
-            t.send('head\r'); t.click('[ 설명 읽기 ]'); t.click('[ 옵션 선택 ]')
+            t.send('head\r'); t.click('[ 설명 보기 ]'); t.click('[ 옵션 선택 ]')
             t.click('값:'); t.send('\x15abc')
             t.mouse(40,10,button=65); t.mouse(40,10,button=65)
             assert '값: abc' not in t.text(), 'Fixture must scroll active value out of view'
@@ -69,11 +69,11 @@ def example_sections():
     with tempfile.TemporaryDirectory(prefix='esr-cp-example-') as work:
         t = Terminal(work, 100, 40)
         try:
-            t.send('복사\r'); t.click('[ 설명 읽기 ]')
+            t.send('복사\r'); t.click('[ 설명 보기 ]'); t.expect(' 명령 설명 ')
             rows = t.text().splitlines()
             for heading in ('입력 파일: fruits.txt', '예상 출력'):
                 _, y = t.locate(heading)
-                assert not rows[y - 1].strip() and rows[y + 1].strip(), heading
+                assert not rows[y - 1].strip(' │') and rows[y + 1].strip(' │'), heading
             print('PASS cp example separates input and expected output with blank lines')
         finally: t.close()
 
@@ -84,7 +84,9 @@ def reopen_pinned_command():
         (config / 'pinned-commands').write_text('wc\n')
         t = Terminal(work, 80, 24)
         try:
-            t.expect('고정한 작업'); t.send('\r'); t.expect('명령어 wc')
+            t.expect('고정한 작업'); t.send('\r'); t.expect('명령> wc')  # straight to run preparation
+            t.click('찾기로'); t.expect('고정한 작업')
+            t.send('wc\r'); t.click('[ 설명 보기 ]'); t.expect('명령어 wc')
             t.click('설명 펼치기'); t.expect('설명 접기')
             assert '(3/16)' not in t.text()
         finally: t.close()
@@ -93,10 +95,10 @@ def result_keys():
     with tempfile.TemporaryDirectory(prefix='esr-result-keys-') as work:
         t = Terminal(work, 80, 24)
         try:
-            t.click('3 구성/실행'); t.click('명령>'); t.send('\x15pwd\r')
+            t.click('2 구성/실행'); t.click('명령>'); t.send('\x15pwd\r')
             t.send('\r'); t.expect('[실행 결과]')
             t.send('\r'); t.expect('프로세스 정보 보기')
-            t.click('3 구성/실행'); t.click('명령>'); t.send('\x15cat missing.txt\r')
+            t.click('2 구성/실행'); t.click('명령>'); t.send('\x15cat missing.txt\r')
             t.send('\r'); t.expect('명령 고치기')
             t.send('\r'); t.send('\x15pwd\r'); t.expect('실행하기')
             print('PASS Enter opens the diagram on success and edits the command after failure')
@@ -109,8 +111,8 @@ def journey(cols, rows):
         try:
             assert t.locate('종료')[1] == 1, 'Exit must stay in header'
             t.send('head\r')
-            if cols >= 120: t.expect('선택한 명령')
-            t.click('[ 설명 읽기 ]')
+            if cols >= 120: t.expect('가져갈 명령')
+            t.click('[ 설명 보기 ]')
             assert t.locate('설명 펼치기')[1] == t.locate('옵션 선택')[1]
             x, y = t.locate('설명 펼치기')
             frame = t.text().splitlines()[y - 1]

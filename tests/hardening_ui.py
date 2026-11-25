@@ -6,9 +6,9 @@ OUT=ROOT/'tests/out/hardening';OUT.mkdir(parents=True,exist_ok=True)
 
 def key(t,k):t.tmux('send-keys','-t',t.name,k);t.drain()
 def analyze(t,cmd):
- t.click('3 구성/실행');t.click('명령>');t.send('\x15'+cmd+'\r');assert any(label in t.text() for label in ('실행하기','실행 판정: 불가','다시 입력'))
+ t.click('2 구성/실행');t.click('명령>');t.send('\x15'+cmd+'\r');assert any(label in t.text() for label in ('실행하기','실행 판정: 불가','다시 입력'))
 def detail(t,name):
- t.click('1 찾기');t.click('검색어>');t.send('\x15'+name+'\r');t.click('[ 설명 읽기 ]')
+ t.click('1 찾기');t.click('검색어>');t.send('\x15'+name+'\r');t.click('[ 설명 보기 ]')
 def pages(t):
  seen=[];prev=''
  for _ in range(30):
@@ -30,7 +30,7 @@ def f04(t,w):
  analyze(t,'head -Z input.txt');detail(t,'head');t.click('[ 옵션 선택 ]')
  assert '옵션 선택 ─' not in t.text(),'Invalid import should stay outside picker'
  assert '가져올 수 없습니다' in t.text(),'Missing import error'
- t.click('3 구성/실행');t.expect('명령> head -Z input.txt')
+ t.send('\x1b');t.click('2 구성/실행');t.expect('명령> head -Z input.txt')  # close the description popup first
 def f05(t,w):
  analyze(t,'echo old')
  detail(t,'이어 쓰기');t.click('[ 옵션 선택 ]')
@@ -54,22 +54,22 @@ def f06(t,w):
  t.resize(60,15);t.send('yY\r');assert not (w/'one').exists()
  t.resize(80,24);t.click('[ 취소 ]');assert not (w/'one').exists()
 def f07(t,w):
- analyze(t,'cat input.txt | wc -l');t.click('[ 수정 ]');t.send('\x15pwd');t.click('4 연결 원리')
+ analyze(t,'cat input.txt | wc -l');t.click('[ 수정 ]');t.send('\x15pwd');t.click('3 연결 원리')
  text=t.text();assert 'cat input.txt | wc -l' not in text,'F07 old pipeline still shown beside new input'
  assert '입력이 바뀌었습니다' in text,'F07 missing stale-analysis notice'
  t.send('o');assert 'cat input.txt | wc -l' not in t.text()
- t.click('[ 결과 ]');t.send('\r');t.click('4 연결 원리');t.expect('│ pwd │')
+ t.click('[ 결과 ]');t.send('\r');t.click('3 연결 원리');t.expect('│ pwd │')
 def f11(t,w):
  t.send('복사\r');t.click('검색어>');t.send('\x15')
  t.expect('예: 줄 수')
  assert '검색 결과: 복사' not in t.text(),'F11 empty search kept old results'
  assert 'cp -v' not in t.text()
- t.send('ls\r');t.click('[ 설명 읽기 ]');t.expect('명령어 ls')
+ t.send('ls\r');t.click('[ 설명 보기 ]');t.expect('명령어 ls')
 def f12(t,w):
  detail(t,'pwd');key(t,'F3');assert '옵션 선택 ─' not in t.text(),'F12 pwd opened empty options'
  t.click('[ 실행 준비 ]');t.expect('명령> pwd')
 def f13(t,w):
- t.click('3 구성/실행');t.send('a'*257);t.expect('최대 256바이트')
+ t.click('2 구성/실행');t.send('a'*257);t.expect('최대 256바이트')
  t.send('\x15'+'가'*86);t.expect('최대 256바이트')
  t.send('\x15pwd\r');t.click('[ 실행하기 ]');t.expect('실행을 마쳤습니다')
 

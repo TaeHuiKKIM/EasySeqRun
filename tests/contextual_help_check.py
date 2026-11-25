@@ -11,8 +11,7 @@ from mouse_check import Terminal, width
 HELP = '[?] 도움말'
 HIDE = '[숨김]'
 SEARCH = '검색어를 입력하거나 예시 작업을 선택하세요.'
-RESULTS = '명령을 선택하고 [설명 읽기]를 누르세요.'
-DETAIL = '명령 설명을 확인하고 [실행 준비]를 누르세요.'
+RESULTS = '명령을 고르고 [실행 준비]를 누르세요. 설명은 [설명 보기].'
 ANALYZE = '명령을 입력하거나 수정한 뒤 [명령 확인]을 누르세요.'
 EXECUTE = '명령을 확인하고 [실행하기]를 누르세요.'
 FINISHED = '실행 결과를 확인한 뒤 [연결 원리]를 누르세요.'
@@ -91,32 +90,32 @@ def check_workflow(t):
     hint(t, SEARCH)
     t.send('줄')
     t.tmux('send-keys', '-t', t.name, 'Down')
-    hint(t, '[선택한 항목 열기]를 눌러 명령 설명을 확인하세요.')
-    t.expect('선택한 항목 열기')
+    hint(t, '[결과 보기]를 눌러 검색 결과를 확인하세요.')
+    t.expect('결과 보기')
     t.send('\x15없는검색어\r')
     hint(t, '검색어를 바꾸거나 [전체 명령 보기]를 누르세요.')
     t.click('검색어>')
     t.send('\x15줄 수\r')
     hint(t, RESULTS)
     assert aligned_help(t) == footer
-    t.click('4 연결 원리')
+    t.click('3 연결 원리')
     hint(t, '[결과]로 돌아가 실행할 명령을 확인하세요.')
     assert re.search(r'│\s+결과\s+│', t.text().splitlines()[1])
     t.click('1 찾기')
     hint(t, RESULTS)
 
-    t.click('[ 설명 읽기 ]')
-    hint(t, DETAIL)
-    assert aligned_help(t) == footer
+    t.click('[ 설명 보기 ]')
+    t.expect(' 명령 설명 ─')
+    assert HELP not in t.text(), 'Description popup must cover the footer help button'
     t.click('[ 설명 펼치기 ]')
     t.expect('설명 접기')
     t.send('\x1b[6~')
-    before = t.text()
-    t.click(HELP)
-    t.expect('화면별 안내 끄기')
-    t.click('×')
-    assert t.text() == before, 'Help changed expanded detail or scroll position'
     t.click('[ 설명 접기 ]')
+    t.click('×')
+    hint(t, RESULTS)
+    assert aligned_help(t) == footer
+    t.click('[ 설명 보기 ]')
+    t.expect(' 명령 설명 ─')
 
     t.click('[ 실행 준비 ]')
     t.expect('명령> wc -l input.txt')
@@ -144,7 +143,7 @@ def check_workflow(t):
     t.resize(120, 32)
     assert aligned_help(t)[1] == 30
     assert HIDE not in t.text()
-    print('PASS state-based search, detail, execution and flow hints; hide and re-enable')
+    print('PASS state-based search, description popup, execution and flow hints; hide and re-enable')
 
 
 def check_retry(t):
@@ -152,7 +151,7 @@ def check_retry(t):
     t.open_help()
     t.send('g')
     hint(t, SEARCH)
-    t.click('3 구성/실행')
+    t.click('2 구성/실행')
     hint(t, ANALYZE)
     t.send('pwd && wc\r')
     hint(t, '실행할 수 없는 이유를 확인하고 [다시 입력]을 누르세요.')
