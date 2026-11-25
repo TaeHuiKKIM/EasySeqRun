@@ -1375,14 +1375,16 @@ static void render(void)
                             ACT_MORE, has_colors() ? COLOR_PAIR(CP_SELECTED) : A_REVERSE);
         sw += 20;
     }
-    /* 찾기, 구성/실행: 입력창 아래 구분선 오른쪽 끝에 작게 파이프와 리다이렉션 사용법 (F5) */
+    /* 찾기, 구성/실행: 입력창 아래 구분선 안에 작게 파이프와 리다이렉션 사용법 (F5).
+     * 밑줄 속성은 글자 아래에 그려져 선이 끊겨 보이므로 쓰지 않고, 라벨 오른쪽에도
+     * 선을 두 칸 남겨 "──── 라벨 ──" 처럼 한 줄로 이어 보이게 한다. */
     int right_edge = left + width;
     if ((app.screen == SCR_SEARCH || app.screen == SCR_RUN) && !app.running) {
         const char *sym = "| < > 기호 사용법 F5";
-        int sym_w = display_width(sym) + 2;
-        if (width - sym_w > sw + 2) {
-            right_edge -= sym_w;
-            draw_inline_control(4, right_edge, sym_w, sym, ACT_SYMBOLS, style_attr(ST_DIM) | A_UNDERLINE);
+        int sym_w = display_width(sym) + 2;   /* 양옆 한 칸 공백 */
+        if (width - sym_w - 2 > sw + 2) {
+            right_edge -= sym_w + 2;
+            draw_inline_control(4, right_edge, sym_w, sym, ACT_SYMBOLS, style_attr(ST_DIM));
             right_edge -= 1;
         }
     }
