@@ -58,3 +58,5 @@ AI 초안, 사용자의 피드백, 수정 내용과 검증 결과를 버전별�
 - [연결 원리 자식 상자와 쉬운 설명](2026-11-25-flow-child-boxes.md) — 프로세스 정보 보기에 fork/dup2/execvp 상자, 그림 읽는 법. Ubuntu 테스트 미실행
 
 - [찾기와 설명 화면 합치기, 파이프와 리다이렉션 사용법](2026-11-25-merge-search-detail.md) — `e2267d5`, `448ee79`와 테스트, 문서 정리 커밋. Ubuntu 테스트 미실행
+
+- [README 읽는 순서 및 실행 안내 정리](2026-11-30-readme-readability.md)
